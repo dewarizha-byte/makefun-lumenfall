@@ -6,7 +6,9 @@
 //
 // Every rule lives in its own module; this is the table they are played on.
 
-import { AIR, LUMEN, MAX_LIGHT, HOTBAR, blockOf } from './blocks.js';
+import {
+  AIR, LUMEN, STONE, LOAM, BARK, MAX_LIGHT, HOTBAR, blockOf,
+} from './blocks.js';
 import {
   createWorld, WORLD_X, WORLD_Y, WORLD_Z, blockIndex,
 } from './world.js';
@@ -30,7 +32,8 @@ const params = new URLSearchParams(window.location.search);
 // Screenshot modes. ?shot=start|play|end stages a deterministic scene and sets
 // window.__shotReady once the frame has actually been rendered.
 const SHOT_PARAM = params.get('shot');
-const SHOT_MODE = SHOT_PARAM === 'start' || SHOT_PARAM === 'play' || SHOT_PARAM === 'end'
+const SHOT_MODE = SHOT_PARAM === 'start' || SHOT_PARAM === 'play'
+  || SHOT_PARAM === 'build' || SHOT_PARAM === 'end'
   ? SHOT_PARAM
   : null;
 if (SHOT_MODE) document.body.classList.add('shot-mode');
@@ -125,6 +128,8 @@ let shotFrames = 0;
 const mining = { key: '', progress: 0 };
 const lookDir = new THREE.Vector3();
 const ranked = [];
+const shotBuildEye = new THREE.Vector3();
+const shotBuildFocus = new THREE.Vector3();
 
 window.__shotReady = false;
 
@@ -366,18 +371,21 @@ function frameIsland(angle, radius, height) {
   camera.lookAt(spawn.x - 1.5, spawn.y + 2.6, spawn.z);
 }
 
-/** Plant crystals along the shot trail, each on the first free cell above the ground. */
-function paintShotLumen() {
-  for (const [x, z] of SHOT_PATH) {
-    const top = world.surfaceAt(x, z);
-    if (top < 1) continue;
-    for (let y = top + 1; y >= Math.max(1, top - 2); y -= 1) {
-      if (world.get(x, y, z) === AIR && world.isSolid(x, y - 1, z)) {
-        world.setBlock(x, y, z, LUMEN);
-        break;
-      }
+/** Plant one crystal on the first free cell above the ground at x,z. */
+function plantLumenOnSurface(x, z) {
+  const top = world.surfaceAt(x, z);
+  if (top < 1) return false;
+  for (let y = top + 1; y >= Math.max(1, top - 2); y -= 1) {
+    if (world.get(x, y, z) === AIR && world.isSolid(x, y - 1, z)) {
+      return world.setBlock(x, y, z, LUMEN);
     }
   }
+  return false;
+}
+
+/** Plant crystals along the play shot's trail. */
+function paintShotLumen() {
+  for (const [x, z] of SHOT_PATH) plantLumenOnSurface(x, z);
 }
 
 /** Pre-crack a deterministic scattering of unlit surface blocks for the play screenshot. */
@@ -467,6 +475,112 @@ function beginShotEnd() {
     survived: 252,
   });
   gameOverScreen.classList.remove('hidden');
+}
+
+/** Raise a small lit outpost on the dark side of the shrine for the build screenshot. */
+function buildShotOutpost() {
+  const ox = 45;
+  const oz = 39;
+  const half = 3;
+  let ground = 0;
+  for (let dz = -half; dz <= half; dz += 1) {
+    for (let dx = -half; dx <= half; dx += 1) {
+      ground = Math.max(ground, world.surfaceAt(ox + dx, oz + dz));
+    }
+  }
+  if (ground < 6) ground = Math.max(12, Math.floor(player.pos.y - 1.02));
+  const y0 = ground + 1;
+
+  const set = (x, y, z, id) => {
+    if (inBounds(x, y, z)) world.setBlock(x, y, z, id);
+  };
+
+  // A broad platform for the outpost.
+  for (let dz = -half; dz <= half; dz += 1) {
+    for (let dx = -half; dx <= half; dx += 1) {
+      set(ox + dx, y0 - 1, oz + dz, STONE);
+      set(ox + dx, y0, oz + dz, LOAM);
+    }
+  }
+
+  // Back wall two high with a window, side walls two high, a low front with a doorway.
+  for (let dx = -half; dx <= half; dx += 1) {
+    set(ox + dx, y0 + 1, oz - half, LOAM);
+    if (dx !== 0) set(ox + dx, y0 + 2, oz - half, LOAM);
+  }
+  for (let dz = -2; dz <= 2; dz += 1) {
+    set(ox - half, y0 + 1, oz + dz, LOAM);
+    set(ox + half, y0 + 1, oz + dz, LOAM);
+    set(ox - half, y0 + 2, oz + dz, LOAM);
+    set(ox + half, y0 + 2, oz + dz, LOAM);
+  }
+  for (let dx = -half; dx <= half; dx += 1) {
+    if (Math.abs(dx) <= 1) continue;
+    set(ox + dx, y0 + 1, oz + half, LOAM);
+  }
+
+  // Lamps on the four wall tops, two against the back wall, one in the middle.
+  for (const [dx, dz] of [[-half, -half], [half, -half], [-half, half], [half, half]]) {
+    set(ox + dx, y0 + 3, oz + dz, LUMEN);
+  }
+  set(ox - 2, y0 + 1, oz - 2, LUMEN);
+  set(ox + 2, y0 + 1, oz - 2, LUMEN);
+  set(ox, y0 + 1, oz, LUMEN);
+
+  // A lit approach leading out from the shrine.
+  for (const [x, z] of [[36, 34], [38, 35], [40, 36], [42, 37]]) plantLumenOnSurface(x, z);
+
+  shotBuildEye.set(ox + 7, y0 + 5.5, oz + 7.5);
+  shotBuildFocus.set(ox - 0.5, y0 + 1.2, oz);
+}
+
+function beginShotBuild() {
+  titleScreen.classList.add('hidden');
+  pauseScreen.classList.add('hidden');
+  gameOverScreen.classList.add('hidden');
+  hud.show();
+  state = 'playing';
+
+  world.age = 25;
+  buildShotOutpost();
+  player.state.inventory[LUMEN] = 6;
+  player.state.selected = HOTBAR.indexOf(LUMEN);
+  lumen.recompute(0, player.pos);
+  seedShotCracks();
+  updateLights();
+  hud.buildHotbar(player.state.inventory, player.state.selected);
+  camera.position.copy(shotBuildEye);
+  camera.lookAt(shotBuildFocus);
+
+  const stats = lumen.stats;
+  hud.update({
+    score: stats.score,
+    lumen: player.state.inventory[LUMEN] || 0,
+    planted: stats.planted,
+    vitality: stats.vitality,
+    light: stats.lightAtPlayer,
+    core: stats.coreRatio,
+    far: false,
+    inventory: player.state.inventory,
+    selected: player.state.selected,
+  });
+}
+
+function tickShotBuild() {
+  camera.position.copy(shotBuildEye);
+  camera.lookAt(shotBuildFocus);
+  const stats = lumen.stats;
+  hud.update({
+    score: stats.score,
+    lumen: player.state.inventory[LUMEN] || 0,
+    planted: stats.planted,
+    vitality: stats.vitality,
+    light: stats.lightAtPlayer,
+    core: stats.coreRatio,
+    far: false,
+    inventory: player.state.inventory,
+    selected: player.state.selected,
+  });
 }
 
 function tickShotPlay() {
@@ -615,6 +729,7 @@ function frame(now) {
   const dt = Math.min(0.05, raw > 0 ? raw : 1 / 60);
 
   if (SHOT_MODE === 'play') tickShotPlay();
+  else if (SHOT_MODE === 'build') tickShotBuild();
   else if (SHOT_MODE === 'end') frameIsland(2.42, 21, 9.5);
   else if (SHOT_MODE === 'start') tickTitle(0);
   else if (state === 'playing') tickPlaying(dt);
@@ -643,6 +758,8 @@ hud.setSeed(seed);
 
 if (SHOT_MODE === 'play') {
   beginShotPlay();
+} else if (SHOT_MODE === 'build') {
+  beginShotBuild();
 } else if (SHOT_MODE === 'end') {
   beginShotEnd();
 } else {

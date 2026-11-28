@@ -1,0 +1,33 @@
+{
+  "game": "LUMENFALL",
+  "captured": "2026-11-29",
+  "resolution": { "width": 1280, "height": 720 },
+  "seed": 7,
+  "renderer": "headless Chromium with SwiftShader WebGL",
+  "screenshots": [
+    {
+      "file": "screenshots/1-start.jpg",
+      "scene": "start",
+      "query": "?shot=start",
+      "caption": "Title screen: LUMENFALL over the dark island."
+    },
+    {
+      "file": "screenshots/2-play.jpg",
+      "scene": "play",
+      "query": "?shot=play",
+      "caption": "Gameplay: a planted lumen trail cutting through the permanent dark."
+    },
+    {
+      "file": "screenshots/3-build.jpg",
+      "scene": "build",
+      "query": "?shot=build",
+      "caption": "A player-built lumen outpost, with 11 planted crystals holding back the dark."
+    },
+    {
+      "file": "screenshots/4-end.jpg",
+      "scene": "end",
+      "query": "?shot=end",
+      "caption": "Game over: THE DARK TOOK IT, with the run's lit blocks, planted lumen and time."
+    }
+  ]
+}
