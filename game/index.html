@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUMENFALL — keep the light alive</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="scene" aria-label="LUMENFALL: a dark floating island of blocks, lit only by lumen crystals"></canvas>
+<div id="vignette"></div>
+
+<main id="hud" class="hidden" aria-live="polite">
+  <header class="hud-top">
+    <div class="hud-brand">
+      <span class="hud-logo">LUMENFALL</span>
+      <span class="hud-sub">keep the light alive</span>
+    </div>
+    <div class="hud-panel hud-score">
+      <span class="hud-label">SCORE</span>
+      <strong id="score-value">0</strong>
+      <span class="hud-hint">living blocks + lumen</span>
+    </div>
+    <div class="hud-panel hud-lumen">
+      <span class="hud-label">LUMEN</span>
+      <strong id="lumen-value">0</strong>
+      <span class="hud-hint">burning</span>
+    </div>
+  </header>
+
+  <div id="crosshair" aria-hidden="true"><i></i><i></i></div>
+
+  <section class="hud-core" aria-label="spawn core health">
+    <div class="hud-core-head">
+      <span class="hud-label">SPAWN CORE</span>
+      <span id="core-value">100%</span>
+    </div>
+    <div class="meter"><div id="core-fill" class="meter-fill core-fill"></div></div>
+  </section>
+
+  <section class="hud-light" aria-label="light at player">
+    <div class="hud-core-head">
+      <span class="hud-label">LIGHT RADIUS</span>
+      <span id="light-value">0</span>
+    </div>
+    <div class="meter"><div id="light-fill" class="meter-fill light-fill"></div></div>
+    <p id="light-hint">find a lumen crystal</p>
+  </section>
+
+  <div id="warning" class="warning hidden">THE DARK IS EATING THE ISLAND</div>
+  <div id="toast" class="toast"></div>
+
+  <footer class="hud-bottom">
+    <div id="hotbar" class="hotbar"></div>
+    <div class="hud-keys">WASD move · SPACE jump · LMB mine · RMB place · 1-5 blocks · ESC pause</div>
+  </footer>
+</main>
+
+<section id="title-screen" class="screen">
+  <div class="screen-inner title-inner">
+    <p class="eyebrow">a voxel sandbox in permanent dark</p>
+    <h1>LUMEN<span>FALL</span></h1>
+    <p class="tagline">keep the light alive</p>
+    <p class="blurb">
+      The island has no sun. Only <b>lumen crystals</b> hold the dark back — and everything far
+      from their glow is already fading. Mine the stone, plant light, build outward.
+      Stay too long in the black and the spawn core itself will crumble away behind you.
+    </p>
+    <p class="blurb score-blurb">Your score is every block still held in the light, plus every lumen you plant.</p>
+    <button id="play-button" class="cta" type="button">Play</button>
+    <div class="controls">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>walk</span></div>
+      <div><kbd>SPACE</kbd><span>jump</span></div>
+      <div><kbd>MOUSE</kbd><span>look</span></div>
+      <div><kbd>LMB</kbd><span>mine block</span></div>
+      <div><kbd>RMB</kbd><span>place block</span></div>
+      <div><kbd>1</kbd>–<kbd>5</kbd><span>hotbar</span></div>
+    </div>
+    <p class="seedline">island seed <span id="seed-value">—</span></p>
+  </div>
+</section>
+
+<section id="pause-screen" class="screen hidden">
+  <div class="screen-inner">
+    <p class="eyebrow">the dark waits</p>
+    <h2>PAUSED</h2>
+    <p class="blurb">The island keeps fading while you stand still. Return to it.</p>
+    <button id="resume-button" class="cta" type="button">Resume</button>
+  </div>
+</section>
+
+<section id="gameover-screen" class="screen hidden">
+  <div class="screen-inner">
+    <p class="eyebrow">the spawn core went dark</p>
+    <h2 class="doom">THE DARK<br>TOOK IT</h2>
+    <p class="blurb" id="gameover-blurb">
+      You wandered too far while the last light over the core guttered out.
+    </p>
+    <p class="final-score">SCORE <strong id="gameover-score">0</strong></p>
+    <button id="restart-button" class="cta" type="button">Build again</button>
+  </div>
+</section>
+
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
