@@ -5,7 +5,7 @@
 // mining and placing, the fall back into spawn and the loss when the spawn core has crumbled out
 // of sight. Every rule lives in its own module; this is the table they are played on.
 
-import { AIR, LUMEN, MAX_LIGHT, blockOf } from './blocks.js';
+import { AIR, LUMEN, MAX_LIGHT, HOTBAR, blockOf } from './blocks.js';
 import {
   createWorld, WORLD_X, WORLD_Y, WORLD_Z,
 } from './world.js';
@@ -24,8 +24,21 @@ const MOUSE_SENSITIVITY = 0.0022;
 const LIGHT_POOL_SIZE = 8;
 const FALL_LIMIT = -12;
 
+const params = new URLSearchParams(window.location.search);
+// Screenshot modes. ?shot=start|play|end sets a deterministic scene for the bounty hand-in; any
+// other or missing value leaves normal play untouched.
+const SHOT_PARAM = params.get('shot');
+const SHOT_MODE = SHOT_PARAM === 'start' || SHOT_PARAM === 'play' || SHOT_PARAM === 'end'
+  ? SHOT_PARAM
+  : null;
+
+// Planted-crystal path for ?shot=play: a lit pocket stretching away from the spawn core.
+const SHOT_LUMEN_PATH = [
+  [36, 30], [37, 33], [35, 36], [31, 37], [27, 34], [25, 30], [23, 27], [27, 24],
+];
+
 function readSeed() {
-  const param = new URLSearchParams(window.location.search).get('seed');
+  const param = params.get('seed');
   if (param && /^\d+$/.test(param)) return Number(param) >>> 0;
   return DEFAULT_SEED;
 }
@@ -242,6 +255,7 @@ function lockPointer() {
 }
 
 function beginPlay() {
+  if (SHOT_MODE) return;
   audio.start();
   titleScreen.classList.add('hidden');
   pauseScreen.classList.add('hidden');
@@ -286,6 +300,7 @@ function gameOver() {
 }
 
 function restart() {
+  if (SHOT_MODE) return;
   startWorld(randomSeed());
   gameOverScreen.classList.add('hidden');
   titleScreen.classList.add('hidden');
@@ -319,6 +334,78 @@ window.addEventListener('resize', () => {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 });
+
+// ---------------------------------------------------------------- shot modes
+
+/** Drop the screenshot crystals on the first free cell above ground along the shot path. */
+function paintShotLumen() {
+  const top = Math.floor(world.spawn.y) + 1;
+  for (const [x, z] of SHOT_LUMEN_PATH) {
+    for (let y = top; y >= 2; y -= 1) {
+      if (world.get(x, y, z) === AIR && world.isSolid(x, y - 1, z)) {
+        world.setBlock(x, y, z, LUMEN);
+        break;
+      }
+    }
+  }
+}
+
+function beginShotPlay() {
+  titleScreen.classList.add('hidden');
+  pauseScreen.classList.add('hidden');
+  gameOverScreen.classList.add('hidden');
+  hud.show();
+  state = 'playing';
+
+  // A little age on the island so its grown crystals are dimming, plus the planted path.
+  world.age = 45;
+  paintShotLumen();
+  player.state.inventory[LUMEN] = 3;
+  player.state.selected = HOTBAR.indexOf(LUMEN);
+  player.state.yaw = Math.PI / 2 - 0.32;
+  player.state.pitch = -0.14;
+  lumen.recompute(0, player.pos);
+  hud.buildHotbar(player.state.inventory, player.state.selected);
+  updateLights();
+}
+
+/** Frame the island from the title's orbit without running the title's clock. */
+function frameIsland(angle) {
+  const spawn = world.spawn;
+  const radius = 17;
+  camera.position.set(
+    spawn.x + Math.cos(angle) * radius,
+    spawn.y + 7.5,
+    spawn.z + Math.sin(angle) * radius,
+  );
+  camera.lookAt(spawn.x - 1.5, spawn.y + 2.4, spawn.z);
+}
+
+function beginShotEnd() {
+  titleScreen.classList.add('hidden');
+  pauseScreen.classList.add('hidden');
+  hud.hide();
+  state = 'over';
+  world.age = 240;
+  frameIsland(2.35);
+  hud.setGameOverStats({ living: 1651, planted: 19, survived: 412 });
+  gameOverScreen.classList.remove('hidden');
+}
+
+function tickShotPlay() {
+  player.applyCamera(camera);
+  const stats = lumen.stats;
+  hud.update({
+    score: stats.score,
+    lumen: player.state.inventory[LUMEN] || 0,
+    vitality: stats.vitality,
+    light: stats.lightAtPlayer,
+    core: stats.coreRatio,
+    far: false,
+    inventory: player.state.inventory,
+    selected: player.state.selected,
+  });
+}
 
 // --------------------------------------------------------------------- tick
 
@@ -401,7 +488,7 @@ function tickPlaying(dt) {
 }
 
 function tickTitle(dt) {
-  titleTime += dt;
+  if (SHOT_MODE !== 'start') titleTime += dt;
   const spawn = world.spawn;
   const angle = titleTime * 0.1;
   const radius = 17;
@@ -423,7 +510,8 @@ function frame(now) {
   lastFrame = now;
   const dt = Math.min(0.05, raw > 0 ? raw : 1 / 60);
 
-  if (state === 'playing') tickPlaying(dt);
+  if (SHOT_MODE === 'play') tickShotPlay();
+  else if (state === 'playing') tickPlaying(dt);
   else if (state === 'title') tickTitle(dt);
 
   if (world) world.update(state === 'playing' ? dt : 0, 4);
@@ -435,5 +523,13 @@ function frame(now) {
 
 startWorld(seed);
 hud.setSeed(seed);
-state = 'title';
+if (SHOT_MODE === 'play') {
+  beginShotPlay();
+} else if (SHOT_MODE === 'end') {
+  beginShotEnd();
+} else {
+  state = 'title';
+  // Hold the title's orbit still so the screenshot is framed the same on every load.
+  if (SHOT_MODE === 'start') titleTime = 1.6;
+}
 requestAnimationFrame(frame);
