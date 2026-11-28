@@ -1,15 +1,18 @@
 // The dark, and the light that holds it back.
 //
-// Every 0.3 seconds this module floods a light field out from every lumen crystal (a six-way
+// Every 0.35 seconds this module floods a light field out from every lumen crystal (a six-way
 // breadth-first walk, one level per step), then walks the island to age the darkness: blocks with
 // light are alive and reset their timer, blocks without it fade and finally crumble away. Crystals
 // the island grew burn down over minutes; crystals the player plants never do. That is the whole
 // pressure of LUMENFALL: the island only stays if somebody keeps feeding it light.
+//
+// The renderer is told only about chunks whose light or crack stage actually changed, so a quiet
+// tick costs a light pass and nothing else.
 
 import {
   AIR, LUMEN, MAX_LIGHT, LIGHT_ALIVE, DARK_GRACE_LIT, DARK_GRACE_DARK,
 } from './blocks.js';
-import { WORLD_X, WORLD_Y, WORLD_Z } from './world.js';
+import { WORLD_X, WORLD_Y, WORLD_Z, CHUNK, CHUNKS_X } from './world.js';
 
 const SX = WORLD_X;
 const SY = WORLD_Y;
@@ -24,15 +27,25 @@ const BURN_DOWN_EVERY = 30;
 const CORE_LOST_TO_LOSE = 0.75;
 /** The player must be this far from spawn for the core to be lost unseen. */
 const FAR_ENOUGH = 18;
+/** Crack dust fires when a block crosses these shares of its crumble timer. */
+const CRACK_STAGES = [0.28, 0.57, 0.86];
+/** A collapse is spread over several ticks instead of freezing one frame. */
+const MAX_CRUMBLES_PER_TICK = 140;
+/** Cap the crack dust events so a mass collapse does not turn into a particle fountain. */
+const MAX_CRACKS_PER_TICK = 12;
 
 export function createLumen(world) {
   const natural = new Set(world.naturalLumen);
   const buckets = [];
   for (let level = 0; level <= MAX_LIGHT; level += 1) buckets.push([]);
   const crumbleList = [];
+  const prevLight = new Uint8Array(VOLUME);
+  const changedChunks = new Set();
   const stats = {
     score: 0,
     living: 0,
+    alive: 0,
+    vitality: 1,
     lumen: 0,
     planted: 0,
     lightAtPlayer: 0,
@@ -46,6 +59,12 @@ export function createLumen(world) {
     return Math.max(0, MAX_LIGHT - Math.floor(world.age / BURN_DOWN_EVERY));
   }
 
+  function chunkOf(index) {
+    const x = index % SX;
+    const z = Math.floor(index / SX) % SZ;
+    return Math.floor(z / CHUNK) * CHUNKS_X + Math.floor(x / CHUNK);
+  }
+
   function relax(index, level) {
     if (level <= 0) return;
     if (level > world.light[index]) {
@@ -56,13 +75,15 @@ export function createLumen(world) {
 
   /**
    * Recompute the light field, age every dark block by `elapsed` seconds, crumble the ones whose
-   * grace ran out, refresh the score, and ask the renderer to redraw the light.
+   * grace ran out, refresh the score, and redraw the chunks that changed.
    */
   function recompute(elapsed, playerPos) {
     const { light, data, litEver, darkTimer, crumbleT } = world;
     const power = naturalPower();
 
+    prevLight.set(light);
     light.fill(0);
+    changedChunks.clear();
     world.lumenCells.length = 0;
     for (const index of natural) {
       if (data[index] !== LUMEN) natural.delete(index);
@@ -102,11 +123,15 @@ export function createLumen(world) {
     // Age the darkness, count the living and collect everything that has finished fading.
     crumbleList.length = 0;
     let living = 0;
+    let alive = 0;
     let lumenCount = 0;
+    let crackEvents = 0;
     for (let index = 0; index < VOLUME; index += 1) {
       const id = data[index];
       if (id === AIR) continue;
-      if (data[index] === LUMEN) lumenCount += 1;
+      alive += 1;
+      if (id === LUMEN) lumenCount += 1;
+      if (light[index] !== prevLight[index]) changedChunks.add(chunkOf(index));
       const level = light[index];
       if (level >= LIGHT_ALIVE) {
         living += 1;
@@ -123,13 +148,43 @@ export function createLumen(world) {
       const age = darkTimer[index] + elapsed;
       darkTimer[index] = age;
       if (age >= grace) {
+        if (crumbleT[index] !== 255) {
+          crumbleT[index] = 255;
+          changedChunks.add(chunkOf(index));
+        }
         crumbleList.push(index);
-      } else {
-        crumbleT[index] = Math.min(255, Math.floor((age / grace) * 255));
+        continue;
+      }
+
+      const before = crumbleT[index];
+      const next = Math.min(255, Math.floor((age / grace) * 255));
+      if (next !== before) {
+        crumbleT[index] = next;
+        // The renderer only needs to hear about visible stage edges, not every timer step.
+        if ((next >> 5) !== (before >> 5)) changedChunks.add(chunkOf(index));
+      }
+      const beforeShare = before / 255;
+      const nextShare = next / 255;
+      let cracked = false;
+      for (let c = 0; c < CRACK_STAGES.length; c += 1) {
+        if (beforeShare < CRACK_STAGES[c] && nextShare >= CRACK_STAGES[c]) cracked = true;
+      }
+      if (cracked) {
+        const x = index % SX;
+        const z = Math.floor(index / SX) % SZ;
+        const y = Math.floor(index / PLANE);
+        if (crackEvents < MAX_CRACKS_PER_TICK && typeof world.onCrack === 'function') {
+          crackEvents += 1;
+          world.onCrack(x, y, z, id);
+        }
       }
     }
 
-    for (const index of crumbleList) {
+    // Crumble only a slice at a time. The rest keep their full timer and are picked up next tick,
+    // so a cave-in spreads through the island instead of dropping 200 blocks in one frame.
+    let crumbled = 0;
+    for (let c = 0; c < crumbleList.length && crumbled < MAX_CRUMBLES_PER_TICK; c += 1) {
+      const index = crumbleList[c];
       const id = data[index];
       if (id === AIR) continue;
       // A lumen's own cell is always lit: only a burnt-out natural crystal may crumble.
@@ -138,10 +193,13 @@ export function createLumen(world) {
       const z = Math.floor(index / SX) % SZ;
       const y = Math.floor(index / PLANE);
       natural.delete(index);
+      changedChunks.add(chunkOf(index));
       world.setBlock(x, y, z, AIR);
       crumbleT[index] = 0;
       darkTimer[index] = 0;
-      lumenCount -= 1;
+      if (id === LUMEN) lumenCount -= 1;
+      crumbled += 1;
+      if (typeof world.onCrumble === 'function') world.onCrumble(x, y, z, id);
     }
 
     // The light that actually reaches the player, for the HUD radius meter.
@@ -161,6 +219,8 @@ export function createLumen(world) {
     }
 
     stats.living = living;
+    stats.alive = alive;
+    stats.vitality = world.totalBlocks > 0 ? Math.min(1, alive / world.totalBlocks) : 1;
     stats.lumen = lumenCount;
     stats.planted = Math.max(0, lumenCount - natural.size);
     stats.score = living + lumenCount;
@@ -169,6 +229,7 @@ export function createLumen(world) {
     stats.coreRatio = world.coreTotal > 0 ? world.core.size / world.coreTotal : 1;
     version += 1;
 
+    world.applyLighting(changedChunks);
     if (typeof world.onLightChanged === 'function') world.onLightChanged();
   }
 

@@ -16,32 +16,40 @@
       <span class="hud-logo">LUMENFALL</span>
       <span class="hud-sub">keep the light alive</span>
     </div>
-    <div class="hud-panel hud-score">
+    <div class="hud-score-panel">
       <span class="hud-label">SCORE</span>
       <strong id="score-value">0</strong>
       <span class="hud-hint">living blocks + lumen</span>
     </div>
-    <div class="hud-panel hud-lumen">
-      <span class="hud-label">LUMEN</span>
-      <strong id="lumen-value">0</strong>
-      <span class="hud-hint">burning</span>
+    <div class="hud-lumen-panel">
+      <span class="gem-icon" aria-hidden="true"></span>
+      <div class="hud-lumen-text">
+        <span class="hud-label">LUMEN</span>
+        <strong id="lumen-value">0</strong>
+        <span class="hud-hint">in pouch</span>
+      </div>
     </div>
   </header>
 
   <div id="crosshair" aria-hidden="true"><i></i><i></i></div>
 
-  <section class="hud-core" aria-label="spawn core health">
+  <section class="hud-vitals" aria-label="island vitality and spawn core health">
     <div class="hud-core-head">
+      <span class="hud-label">VITALITY</span>
+      <span id="vitality-value">100%</span>
+    </div>
+    <div class="meter"><div id="vitality-fill" class="meter-fill vitality-fill"></div></div>
+    <div class="hud-core-head core-head">
       <span class="hud-label">SPAWN CORE</span>
       <span id="core-value">100%</span>
     </div>
-    <div class="meter"><div id="core-fill" class="meter-fill core-fill"></div></div>
+    <div class="meter meter-thin"><div id="core-fill" class="meter-fill core-fill"></div></div>
   </section>
 
   <section class="hud-light" aria-label="light at player">
     <div class="hud-core-head">
       <span class="hud-label">LIGHT RADIUS</span>
-      <span id="light-value">0</span>
+      <span id="light-value">0/9</span>
     </div>
     <div class="meter"><div id="light-fill" class="meter-fill light-fill"></div></div>
     <p id="light-hint">find a lumen crystal</p>
@@ -56,10 +64,14 @@
   </footer>
 </main>
 
-<section id="title-screen" class="screen">
+<section id="title-screen" class="screen title-screen">
+  <canvas class="fog-canvas" aria-hidden="true"></canvas>
   <div class="screen-inner title-inner">
     <p class="eyebrow">a voxel sandbox in permanent dark</p>
-    <h1>LUMEN<span>FALL</span></h1>
+    <h1 class="title" aria-label="LUMENFALL">
+      <span class="letter" style="--i:0">L</span><span class="letter" style="--i:1">U</span><span class="letter" style="--i:2">M</span><span class="letter" style="--i:3">E</span><span class="letter" style="--i:4">N</span><span class="letter accent" style="--i:5">F</span><span class="letter accent" style="--i:6">A</span><span class="letter accent" style="--i:7">L</span><span class="letter accent" style="--i:8">L</span>
+    </h1>
+    <div class="title-rule" aria-hidden="true"></div>
     <p class="tagline">keep the light alive</p>
     <p class="blurb">
       The island has no sun. Only <b>lumen crystals</b> hold the dark back — and everything far
@@ -67,7 +79,7 @@
       Stay too long in the black and the spawn core itself will crumble away behind you.
     </p>
     <p class="blurb score-blurb">Your score is every block still held in the light, plus every lumen you plant.</p>
-    <button id="play-button" class="cta" type="button">Play</button>
+    <button id="play-button" class="cta" type="button">PLAY</button>
     <div class="controls">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>walk</span></div>
       <div><kbd>SPACE</kbd><span>jump</span></div>
@@ -90,14 +102,29 @@
 </section>
 
 <section id="gameover-screen" class="screen hidden">
+  <canvas class="fog-canvas" aria-hidden="true"></canvas>
   <div class="screen-inner">
     <p class="eyebrow">the spawn core went dark</p>
     <h2 class="doom">THE DARK<br>TOOK IT</h2>
     <p class="blurb" id="gameover-blurb">
       You wandered too far while the last light over the core guttered out.
     </p>
-    <p class="final-score">SCORE <strong id="gameover-score">0</strong></p>
-    <button id="restart-button" class="cta" type="button">Build again</button>
+    <div class="stats-grid">
+      <div class="stat">
+        <span class="hud-label">BLOCKS LIVED</span>
+        <strong id="stat-living">0</strong>
+      </div>
+      <div class="stat">
+        <span class="hud-label">LUMEN PLANTED</span>
+        <strong id="stat-planted">0</strong>
+      </div>
+      <div class="stat">
+        <span class="hud-label">TIME SURVIVED</span>
+        <strong id="stat-time">0:00</strong>
+      </div>
+    </div>
+    <button id="restart-button" class="cta" type="button">RESTART</button>
+    <p class="seedline">a new island, a new seed</p>
   </div>
 </section>
 

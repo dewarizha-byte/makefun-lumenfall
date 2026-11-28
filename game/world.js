@@ -116,7 +116,7 @@ export function createWorld(seed) {
 
   const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
   const dummy = new THREE.Object3D();
-  const tint = new THREE.Color(0x8a2a55);
+  const tint = new THREE.Color(0x3a1020);
   const tmpColor = new THREE.Color();
 
   const materials = new Map();
@@ -153,8 +153,12 @@ export function createWorld(seed) {
     naturalLumen: [],
     core: new Set(),
     coreTotal: 0,
+    totalBlocks: 0,
+    built: false,
     spawn: { x: 32, y: 24, z: 32, yaw: Math.PI / 2 },
     onLightChanged: null,
+    onCrack: null,
+    onCrumble: null,
   };
 
   world.group.add(world.glowGroup);
@@ -360,9 +364,13 @@ export function createWorld(seed) {
     // Remember which crystals the island grew: their light will fade with time, while a crystal
     // the player plants burns at full strength forever.
     world.naturalLumen.length = 0;
+    let solidCount = 0;
     for (let index = 0; index < VOLUME; index += 1) {
       if (data[index] === LUMEN) world.naturalLumen.push(index);
+      if (data[index] !== AIR) solidCount += 1;
     }
+    // The denominator of the HUD's vitality bar: how much island there was before the dark.
+    world.totalBlocks = solidCount;
   }
 
   // ----------------------------------------------------------------- chunks
@@ -453,11 +461,15 @@ export function createWorld(seed) {
 
       const block = BLOCKS[id];
       const progress = block.glow ? 0 : crumbleT[index] / 255;
-      const shrink = 1 - progress * 0.28;
-      const sink = block.glow ? 0 : progress * 0.42;
+      // Quantised into seven visible stages: the block shrinks and sinks in steps, so decay reads
+      // as cracking apart rather than a smooth squash. Crack particles fire at the stage edges.
+      const stage = Math.floor(progress * 7) / 7;
+      const shrink = 1 - stage * 0.34;
+      const sink = block.glow ? 0 : stage * 0.48;
+      const jitter = stage > 0 ? (hash3(x, y, z) - 0.5) * 0.1 * stage : 0;
 
-      dummy.position.set(x + 0.5, y + 0.5 - sink, z + 0.5);
-      dummy.rotation.set(0, 0, 0);
+      dummy.position.set(x + 0.5 + jitter, y + 0.5 - sink, z + 0.5 - jitter * 0.7);
+      dummy.rotation.set(0, jitter * 0.6, 0);
       dummy.scale.set(shrink, shrink, shrink);
       dummy.updateMatrix();
       mesh.setMatrixAt(slot, dummy.matrix);
@@ -468,8 +480,8 @@ export function createWorld(seed) {
         const level = Math.min(MAX_LIGHT, light[index]);
         const lit = 0.17 + 0.83 * Math.pow(level / MAX_LIGHT, 0.72);
         const variation = 0.87 + hash3(x, y, z) * 0.26;
-        tmpColor.setHex(block.color).multiplyScalar(lit * variation);
-        if (progress > 0.32) tmpColor.lerp(tint, ((progress - 0.32) / 0.68) * 0.68);
+        tmpColor.setHex(block.color).multiplyScalar(lit * variation * (1 - stage * 0.5));
+        if (stage > 0) tmpColor.lerp(tint, stage * 0.65);
       }
       mesh.setColorAt(slot, tmpColor);
     }
@@ -495,6 +507,29 @@ export function createWorld(seed) {
 
   world.rebuildAll = function rebuildAll() {
     for (const chunk of world.chunks) rebuildChunk(chunk);
+    syncGlows();
+    if (typeof world.onMeshesReady === 'function') world.onMeshesReady();
+  };
+
+  /**
+   * Redraw only what a light update touched. The first call builds every chunk (nothing is on
+   * screen yet); afterwards only the given chunks and any the player edited are rebuilt.
+   */
+  world.applyLighting = function applyLighting(chunkIndices) {
+    if (!world.built) {
+      world.built = true;
+      for (const chunk of world.chunks) rebuildChunk(chunk);
+    } else {
+      if (chunkIndices) {
+        for (const index of chunkIndices) {
+          const chunk = world.chunks[index];
+          if (chunk) rebuildChunk(chunk);
+        }
+      }
+      for (const chunk of world.chunks) {
+        if (chunk.dirty) rebuildChunk(chunk);
+      }
+    }
     syncGlows();
     if (typeof world.onMeshesReady === 'function') world.onMeshesReady();
   };

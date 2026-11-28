@@ -1,0 +1,88 @@
+// Drifting fog for the title and game-over screens: a transparent canvas of slow teal motes and
+// larger soft orbs, drawn only while its screen is on show. It is the dark itself, breathing.
+
+const MOTE_COUNT = 64;
+
+export function createFog() {
+  const canvases = Array.from(document.querySelectorAll('canvas.fog-canvas'));
+  if (canvases.length === 0) return;
+
+  const layers = canvases.map((canvas) => {
+    const ctx = canvas.getContext('2d');
+    const motes = [];
+    for (let i = 0; i < MOTE_COUNT; i += 1) {
+      motes.push({
+        x: Math.random(),
+        y: Math.random(),
+        radius: 0.6 + Math.random() * 2.4,
+        speed: 0.004 + Math.random() * 0.012,
+        drift: Math.random() * Math.PI * 2,
+        driftSpeed: 0.2 + Math.random() * 0.5,
+        alpha: 0.12 + Math.random() * 0.38,
+        big: Math.random() < 0.16,
+      });
+    }
+    return { canvas, ctx, motes, width: 0, height: 0 };
+  });
+
+  function resize(layer) {
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const width = layer.canvas.clientWidth || window.innerWidth;
+    const height = layer.canvas.clientHeight || window.innerHeight;
+    if (width === layer.width && height === layer.height) return;
+    layer.width = width;
+    layer.height = height;
+    layer.canvas.width = Math.max(1, Math.floor(width * ratio));
+    layer.canvas.height = Math.max(1, Math.floor(height * ratio));
+    layer.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+
+  let last = performance.now();
+
+  function draw(layer, dt) {
+    resize(layer);
+    const { ctx, width, height } = layer;
+    ctx.clearRect(0, 0, width, height);
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (const mote of layer.motes) {
+      mote.y -= mote.speed * dt;
+      if (mote.y < -0.05) {
+        mote.y = 1.05;
+        mote.x = Math.random();
+      }
+      mote.drift += mote.driftSpeed * dt;
+      const x = (mote.x + Math.sin(mote.drift) * 0.012) * width;
+      const y = mote.y * height;
+      const radius = mote.radius * (mote.big ? 7 : 1) * (width / 1280 + 0.55);
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, Math.max(1, radius));
+      if (mote.big) {
+        gradient.addColorStop(0, `rgba(40, 150, 132, ${mote.alpha * 0.22})`);
+        gradient.addColorStop(0.55, `rgba(24, 92, 86, ${mote.alpha * 0.1})`);
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      } else {
+        gradient.addColorStop(0, `rgba(150, 255, 226, ${mote.alpha})`);
+        gradient.addColorStop(0.4, `rgba(88, 214, 190, ${mote.alpha * 0.4})`);
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      }
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(1, radius), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    for (const layer of layers) {
+      const parent = layer.canvas.parentElement;
+      if (!parent || parent.classList.contains('hidden')) continue;
+      draw(layer, dt);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+}

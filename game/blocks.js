@@ -9,10 +9,14 @@ export const STONE = 3;
 export const DEEPSTONE = 4;
 export const LUMEN = 5;
 
-/** Light levels run from 0 (absolute dark) to 15 (a fresh lumen crystal). */
-export const MAX_LIGHT = 15;
+/**
+ * Light levels run from 0 (absolute dark) to 9 (a fresh lumen crystal). Air carries one level per
+ * step, so a crystal reaches about eight blocks of open air — enough to carve a roomy pocket of
+ * safety, not enough to hold the whole island.
+ */
+export const MAX_LIGHT = 9;
 /** A newly placed lumen block carries this much light. */
-export const LUMEN_POWER = 15;
+export const LUMEN_POWER = 9;
 /** A cell at or above this light is "living": it is not being eaten by the dark. */
 export const LIGHT_ALIVE = 2;
 /**

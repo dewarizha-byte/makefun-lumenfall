@@ -5,7 +5,7 @@
 // mining and placing, the fall back into spawn and the loss when the spawn core has crumbled out
 // of sight. Every rule lives in its own module; this is the table they are played on.
 
-import { AIR, LUMEN, blockOf } from './blocks.js';
+import { AIR, LUMEN, MAX_LIGHT, blockOf } from './blocks.js';
 import {
   createWorld, WORLD_X, WORLD_Y, WORLD_Z,
 } from './world.js';
@@ -13,6 +13,9 @@ import { createLumen } from './lumen.js';
 import { createPlayer, PLAYER } from './player.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
+import { createParticles } from './particles.js';
+import { createAudio } from './audio.js';
+import { createFog } from './fog.js';
 
 const THREE = window.THREE;
 
@@ -71,6 +74,10 @@ const highlight = new THREE.LineSegments(
 highlight.visible = false;
 scene.add(highlight);
 
+const particles = createParticles(scene);
+const audio = createAudio();
+createFog();
+
 // ------------------------------------------------------------------- wiring
 
 const input = createInput(canvas);
@@ -79,7 +86,6 @@ const hud = createHud();
 const titleScreen = document.getElementById('title-screen');
 const pauseScreen = document.getElementById('pause-screen');
 const gameOverScreen = document.getElementById('gameover-screen');
-const gameOverScore = document.getElementById('gameover-score');
 
 let state = 'boot';
 let seed = readSeed();
@@ -91,6 +97,8 @@ let titleTime = 0;
 let lightClock = 0;
 let mineClock = 0;
 let placeClock = 0;
+let plantedTotal = 0;
+let survived = 0;
 
 const lookDir = new THREE.Vector3();
 const eye = new THREE.Vector3();
@@ -125,8 +133,8 @@ function updateLights() {
       continue;
     }
     light.position.set(entry.x + 0.5, entry.y + 0.5, entry.z + 0.5);
-    light.intensity = 0.2 + (entry.power / 15) * 1.5;
-    light.distance = 12 + (entry.power / 15) * 9;
+    light.intensity = 0.2 + (entry.power / MAX_LIGHT) * 1.5;
+    light.distance = 12 + (entry.power / MAX_LIGHT) * 9;
   }
 }
 
@@ -148,9 +156,19 @@ function startWorld(nextSeed) {
   scene.add(world.group);
 
   lumen = createLumen(world);
+
+  // A block cracking under the dark throws a little dust; a block that finally falls bursts apart.
+  world.onCrack = (x, y, z, id) => {
+    particles.crack(x + 0.5, y + 0.5, z + 0.5, blockOf(id).color);
+    if (Math.random() < 0.12) audio.crack();
+  };
+  world.onCrumble = (x, y, z, id) => {
+    particles.burst(x + 0.5, y + 0.5, z + 0.5, blockOf(id).color, 9, 2.1);
+  };
+
+  // The light pass redraws its own changed chunks, so this only refreshes the point lights.
   world.onLightChanged = () => {
     if (!world) return;
-    world.rebuildAll();
     updateLights();
   };
 
@@ -164,6 +182,8 @@ function startWorld(nextSeed) {
   mineClock = 0;
   placeClock = 0;
   lightClock = 0;
+  plantedTotal = 0;
+  survived = 0;
   highlight.visible = false;
 }
 
@@ -179,6 +199,9 @@ function mine(hit) {
   if (!block.solid) return;
   if (!world.setBlock(hit.x, hit.y, hit.z, AIR)) return;
   player.add(block.drop, 1);
+  particles.burst(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, block.color, 8, 1.6);
+  if (block.glow) audio.harvest();
+  else audio.blockBreak();
   // The light field catches up on its own next tick; the block itself vanishes this frame.
 }
 
@@ -198,7 +221,10 @@ function place(hit) {
   }
   if (!world.setBlock(x, y, z, id)) return;
   player.take(id);
+  audio.place();
   if (id === LUMEN) {
+    plantedTotal += 1;
+    audio.plant();
     lumen.recompute(0, player.pos);
     hud.toast('LUMEN PLANTED — THE LIGHT HOLDS');
   }
@@ -216,6 +242,7 @@ function lockPointer() {
 }
 
 function beginPlay() {
+  audio.start();
   titleScreen.classList.add('hidden');
   pauseScreen.classList.add('hidden');
   gameOverScreen.classList.add('hidden');
@@ -248,7 +275,12 @@ function gameOver() {
   input.clear();
   highlight.visible = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  gameOverScore.textContent = lumen ? lumen.stats.score.toLocaleString('en-US') : '0';
+  hud.setGameOverStats({
+    living: lumen ? lumen.stats.living : 0,
+    planted: plantedTotal,
+    survived,
+  });
+  audio.lose();
   gameOverScreen.classList.remove('hidden');
   hud.hide();
 }
@@ -291,6 +323,9 @@ window.addEventListener('resize', () => {
 // --------------------------------------------------------------------- tick
 
 function tickPlaying(dt) {
+  survived += dt;
+  particles.update(dt);
+
   const look = input.consumeLook();
   if (look.dx !== 0 || look.dy !== 0) player.look(look.dx, look.dy, MOUSE_SENSITIVITY);
 
@@ -353,7 +388,8 @@ function tickPlaying(dt) {
   const dz = player.pos.z - world.spawn.z;
   hud.update({
     score: stats.score,
-    lumen: stats.lumen,
+    lumen: player.state.inventory[LUMEN] || 0,
+    vitality: stats.vitality,
     light: stats.lightAtPlayer,
     core: stats.coreRatio,
     far: dx * dx + dz * dz > 18 * 18,
