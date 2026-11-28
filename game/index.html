@@ -2,129 +2,148 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LUMENFALL — keep the light alive</title>
+<meta name="description" content="A first-person voxel vigil in permanent darkness. Mine lumen from the caves, plant it, and hold the dark back.">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
+<link rel="modulepreload" href="./main.js">
+<link rel="modulepreload" href="./world.js">
+<link rel="modulepreload" href="./blocks.js">
+<link rel="modulepreload" href="./player.js">
+<link rel="modulepreload" href="./input.js">
+<link rel="modulepreload" href="./lumen.js">
+<link rel="modulepreload" href="./fog.js">
+<link rel="modulepreload" href="./hud.js">
+<link rel="modulepreload" href="./particles.js">
+<link rel="modulepreload" href="./audio.js">
 </head>
 <body>
-<canvas id="scene" aria-label="LUMENFALL: a dark floating island of blocks, lit only by lumen crystals"></canvas>
-<div id="vignette"></div>
+<canvas id="scene" aria-label="LUMENFALL: a floating voxel island lit only by planted lumen crystals"></canvas>
+<div id="vignette" aria-hidden="true"></div>
 
 <main id="hud" class="hidden" aria-live="polite">
   <header class="hud-top">
-    <div class="hud-brand">
-      <span class="hud-logo">LUMENFALL</span>
-      <span class="hud-sub">keep the light alive</span>
+    <div class="brand">
+      <span class="brand-name">LUMENFALL</span>
+      <span class="brand-sub">a vigil against the dark</span>
     </div>
-    <div class="hud-score-panel">
-      <span class="hud-label">SCORE</span>
+
+    <div class="score-card">
+      <span class="eyebrow">SCORE</span>
       <strong id="score-value">0</strong>
-      <span class="hud-hint">living blocks + lumen</span>
+      <span class="score-note">lit blocks + planted lumen</span>
     </div>
-    <div class="hud-lumen-panel">
-      <span class="gem-icon" aria-hidden="true"></span>
-      <div class="hud-lumen-text">
-        <span class="hud-label">LUMEN</span>
-        <strong id="lumen-value">0</strong>
-        <span class="hud-hint">in pouch</span>
+
+    <div class="planted-card">
+      <span class="crystal-icon" aria-hidden="true"></span>
+      <div class="planted-text">
+        <span class="eyebrow">LUMEN PLANTED</span>
+        <strong id="planted-value">0</strong>
+        <span class="tiny">alive, not grown</span>
       </div>
     </div>
   </header>
 
   <div id="crosshair" aria-hidden="true"><i></i><i></i></div>
 
-  <section class="hud-vitals" aria-label="island vitality and spawn core health">
-    <div class="hud-core-head">
-      <span class="hud-label">VITALITY</span>
-      <span id="vitality-value">100%</span>
+  <section class="panel vitality-panel" aria-label="world vitality and spawn core health">
+    <div class="panel-row">
+      <span class="eyebrow">WORLD VITALITY</span>
+      <span id="vitality-value">0.0%</span>
     </div>
     <div class="meter"><div id="vitality-fill" class="meter-fill vitality-fill"></div></div>
-    <div class="hud-core-head core-head">
-      <span class="hud-label">SPAWN CORE</span>
+    <p class="panel-note" id="vitality-note">every dark block is on its way out</p>
+
+    <div class="panel-row second">
+      <span class="eyebrow">SPAWN CORE</span>
       <span id="core-value">100%</span>
     </div>
     <div class="meter meter-thin"><div id="core-fill" class="meter-fill core-fill"></div></div>
   </section>
 
-  <section class="hud-light" aria-label="light at player">
-    <div class="hud-core-head">
-      <span class="hud-label">LIGHT RADIUS</span>
-      <span id="light-value">0/9</span>
+  <section class="panel light-panel" aria-label="light reaching the player">
+    <div class="panel-row">
+      <span class="eyebrow">LIGHT AT YOU</span>
+      <span id="light-value">0/12</span>
     </div>
     <div class="meter"><div id="light-fill" class="meter-fill light-fill"></div></div>
-    <p id="light-hint">find a lumen crystal</p>
+    <p class="panel-note" id="light-hint">something glints below</p>
   </section>
 
-  <div id="warning" class="warning hidden">THE DARK IS EATING THE ISLAND</div>
-  <div id="toast" class="toast"></div>
+  <div id="warning" class="warning hidden" role="alert"></div>
+  <div id="toast" class="toast" role="status"></div>
 
   <footer class="hud-bottom">
     <div id="hotbar" class="hotbar"></div>
-    <div class="hud-keys">WASD move · SPACE jump · LMB mine · RMB place · 1-5 blocks · ESC pause</div>
+    <p class="keys">WASD move · SPACE jump · SHIFT sprint · LMB mine · RMB place · 1–5 select · WHEEL cycle · ESC pause</p>
   </footer>
 </main>
 
 <section id="title-screen" class="screen title-screen">
   <canvas class="fog-canvas" aria-hidden="true"></canvas>
-  <div class="screen-inner title-inner">
-    <p class="eyebrow">a voxel sandbox in permanent dark</p>
+  <div class="screen-inner">
+    <p class="eyebrow">a voxel vigil in the permanent dark</p>
     <h1 class="title" aria-label="LUMENFALL">
-      <span class="letter" style="--i:0">L</span><span class="letter" style="--i:1">U</span><span class="letter" style="--i:2">M</span><span class="letter" style="--i:3">E</span><span class="letter" style="--i:4">N</span><span class="letter accent" style="--i:5">F</span><span class="letter accent" style="--i:6">A</span><span class="letter accent" style="--i:7">L</span><span class="letter accent" style="--i:8">L</span>
+      <span class="letter" style="--i:0">L</span><span class="letter" style="--i:1">U</span><span class="letter" style="--i:2">M</span><span class="letter" style="--i:3">E</span><span class="letter" style="--i:4">N</span><span class="letter glow-letter" style="--i:5">F</span><span class="letter glow-letter" style="--i:6">A</span><span class="letter glow-letter" style="--i:7">L</span><span class="letter glow-letter" style="--i:8">L</span>
     </h1>
     <div class="title-rule" aria-hidden="true"></div>
     <p class="tagline">keep the light alive</p>
-    <p class="blurb">
-      The island has no sun. Only <b>lumen crystals</b> hold the dark back — and everything far
-      from their glow is already fading. Mine the stone, plant light, build outward.
-      Stay too long in the black and the spawn core itself will crumble away behind you.
+    <p class="lede">
+      The sun is gone and it is not coming back. The island survives on <b>lumen</b> —
+      crystals buried in the caves and burning in the phosphor trees. Anything the glow
+      cannot reach begins to crack, then dims, then falls into the void.
     </p>
-    <p class="blurb score-blurb">Your score is every block still held in the light, plus every lumen you plant.</p>
-    <button id="play-button" class="cta" type="button">PLAY</button>
+    <p class="lede tight">
+      Mine lumen, plant it, and build outward. Your score is every block still held in the
+      light, plus every lumen you put there yourself.
+    </p>
+    <button id="play-button" class="cta" type="button">ENTER THE DARK</button>
     <div class="controls">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>walk</span></div>
       <div><kbd>SPACE</kbd><span>jump</span></div>
       <div><kbd>MOUSE</kbd><span>look</span></div>
-      <div><kbd>LMB</kbd><span>mine block</span></div>
-      <div><kbd>RMB</kbd><span>place block</span></div>
+      <div><kbd>LMB</kbd><span>mine</span></div>
+      <div><kbd>RMB</kbd><span>place</span></div>
       <div><kbd>1</kbd>–<kbd>5</kbd><span>hotbar</span></div>
     </div>
-    <p class="seedline">island seed <span id="seed-value">—</span></p>
+    <p class="seedline">island seed <span id="seed-value">7</span></p>
   </div>
 </section>
 
-<section id="pause-screen" class="screen hidden">
-  <div class="screen-inner">
-    <p class="eyebrow">the dark waits</p>
+<section id="pause-screen" class="screen pause-screen hidden">
+  <div class="screen-inner compact">
+    <p class="eyebrow">the dark keeps counting</p>
     <h2>PAUSED</h2>
-    <p class="blurb">The island keeps fading while you stand still. Return to it.</p>
-    <button id="resume-button" class="cta" type="button">Resume</button>
+    <p class="lede tight">The island does not wait. Return before the cracks reach the spawn core.</p>
+    <button id="resume-button" class="cta" type="button">RESUME</button>
   </div>
 </section>
 
-<section id="gameover-screen" class="screen hidden">
+<section id="gameover-screen" class="screen gameover-screen hidden">
   <canvas class="fog-canvas" aria-hidden="true"></canvas>
   <div class="screen-inner">
-    <p class="eyebrow">the spawn core went dark</p>
+    <p class="eyebrow">the last glow guttered out</p>
     <h2 class="doom">THE DARK<br>TOOK IT</h2>
-    <p class="blurb" id="gameover-blurb">
-      You wandered too far while the last light over the core guttered out.
+    <p class="lede tight" id="gameover-blurb">
+      You went far enough that the spawn core crumbled behind you. The island is quieter now.
     </p>
     <div class="stats-grid">
       <div class="stat">
-        <span class="hud-label">BLOCKS LIVED</span>
+        <span class="eyebrow">BLOCKS STILL LIT</span>
         <strong id="stat-living">0</strong>
       </div>
       <div class="stat">
-        <span class="hud-label">LUMEN PLANTED</span>
+        <span class="eyebrow">LUMEN PLANTED</span>
         <strong id="stat-planted">0</strong>
       </div>
       <div class="stat">
-        <span class="hud-label">TIME SURVIVED</span>
+        <span class="eyebrow">TIME IN THE DARK</span>
         <strong id="stat-time">0:00</strong>
       </div>
     </div>
-    <button id="restart-button" class="cta" type="button">RESTART</button>
-    <p class="seedline">a new island, a new seed</p>
+    <button id="restart-button" class="cta" type="button">ANOTHER ISLAND</button>
+    <p class="seedline">a new seed, a new chance to hold the light</p>
   </div>
 </section>
 

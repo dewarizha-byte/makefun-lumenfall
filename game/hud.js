@@ -1,6 +1,8 @@
-// The HUD: the score, lumen in the pouch, island vitality, the spawn core's health, the light
-// radius at the player, the hotbar, the crosshair's warning lines and the toast. Everything is
-// plain DOM already in index.html; this module only writes text and class names.
+// The HUD.
+//
+// Score, planted lumen, world vitality, the shrine core's health, the light reaching the player,
+// the hotbar, the warning line and the toast. Every element already exists in index.html; this
+// module only writes text, widths and class names.
 
 import { BLOCKS, HOTBAR, MAX_LIGHT } from './blocks.js';
 
@@ -10,9 +12,10 @@ export function createHud() {
   const hud = $('hud');
   const vignette = $('vignette');
   const scoreValue = $('score-value');
-  const lumenValue = $('lumen-value');
+  const plantedValue = $('planted-value');
   const vitalityValue = $('vitality-value');
   const vitalityFill = $('vitality-fill');
+  const vitalityNote = $('vitality-note');
   const coreValue = $('core-value');
   const coreFill = $('core-fill');
   const lightValue = $('light-value');
@@ -25,6 +28,7 @@ export function createHud() {
 
   let slots = [];
   let lastScore = -1;
+  let lastPlanted = -1;
   let lastLumen = -1;
   let lastLight = -1;
   let lastVitality = -1;
@@ -32,7 +36,12 @@ export function createHud() {
   let lastWarning = '';
   let lastSelected = -1;
   let lastCounts = [];
+  let lastVitalityTier = -1;
   let toastTimer = 0;
+
+  function swatch(block) {
+    return `#${block.color.toString(16).padStart(6, '0')}`;
+  }
 
   function buildHotbar(inventory, selected) {
     hotbarEl.textContent = '';
@@ -41,19 +50,24 @@ export function createHud() {
       const block = BLOCKS[id];
       const slot = document.createElement('div');
       slot.className = 'slot';
+
       const key = document.createElement('span');
-      key.className = 'key';
+      key.className = 'slot-key';
       key.textContent = String(index + 1);
-      const count = document.createElement('span');
-      count.className = 'count';
-      count.textContent = String(inventory[id] || 0);
-      const name = document.createElement('span');
-      name.className = 'name';
-      name.textContent = block.name;
+
       const chip = document.createElement('span');
-      chip.className = 'chip';
-      chip.style.setProperty('--chip', `#${block.color.toString(16).padStart(6, '0')}`);
-      slot.append(key, count, name, chip);
+      chip.className = block.glow ? 'slot-chip glow' : 'slot-chip';
+      chip.style.setProperty('--chip', swatch(block));
+
+      const count = document.createElement('span');
+      count.className = 'slot-count';
+      count.textContent = String(inventory[id] || 0);
+
+      const name = document.createElement('span');
+      name.className = 'slot-name';
+      name.textContent = block.name;
+
+      slot.append(key, chip, count, name);
       hotbarEl.append(slot);
       slots.push({ root: slot, count });
     });
@@ -75,8 +89,12 @@ export function createHud() {
       scoreValue.textContent = data.score.toLocaleString('en-US');
       lastScore = data.score;
     }
+    if (data.planted !== lastPlanted) {
+      plantedValue.textContent = String(data.planted);
+      lastPlanted = data.planted;
+    }
     if (data.lumen !== lastLumen) {
-      lumenValue.textContent = String(data.lumen);
+      // The hotbar carries the pouch count; nothing else needs it, but the diff keeps calls cheap.
       lastLumen = data.lumen;
     }
 
@@ -85,22 +103,32 @@ export function createHud() {
       lightValue.textContent = `${light}/${MAX_LIGHT}`;
       lightFill.style.width = `${Math.max(2, (light / MAX_LIGHT) * 100)}%`;
       lightFill.classList.toggle('none', light === 0);
-      lightHint.textContent = light >= 2
-        ? 'lumen within reach'
-        : light === 1 ? 'the glow is fading' : 'find a lumen crystal';
+      lightHint.textContent = light >= 4
+        ? 'the glow holds'
+        : light > 0 ? 'the glow is thin here' : 'darkness — find lumen';
       vignette.classList.toggle('dark', light === 0);
       lastLight = light;
     }
 
-    const vitality = Math.max(0, Math.min(1, data.vitality));
-    if (Math.abs(vitality - lastVitality) > 0.0005) {
+    const vitality = Math.max(0, Math.min(1, data.vitality || 0));
+    if (Math.abs(vitality - lastVitality) > 0.0004) {
       vitalityValue.textContent = `${(vitality * 100).toFixed(1)}%`;
       vitalityFill.style.width = `${Math.max(0, vitality * 100)}%`;
-      vitalityFill.classList.toggle('low', vitality < 0.5);
+      const tier = vitality < 0.08 ? 2 : vitality < 0.2 ? 1 : 0;
+      if (tier !== lastVitalityTier) {
+        vitalityFill.classList.toggle('critical', tier === 2);
+        vitalityFill.classList.toggle('low', tier === 1);
+        vitalityNote.textContent = tier === 2
+          ? 'almost nothing is still held in the light'
+          : tier === 1
+            ? 'the dark is outrunning the glow'
+            : 'plant lumen to grow the lit world';
+        lastVitalityTier = tier;
+      }
       lastVitality = vitality;
     }
 
-    const core = Math.max(0, Math.min(1, data.core));
+    const core = Math.max(0, Math.min(1, data.core === undefined ? 1 : data.core));
     if (Math.abs(core - lastCore) > 0.001) {
       coreValue.textContent = `${Math.round(core * 100)}%`;
       coreFill.style.width = `${Math.max(0, core * 100)}%`;
@@ -109,8 +137,9 @@ export function createHud() {
     }
 
     let message = '';
-    if (core < 0.5 && data.far) message = 'THE SPAWN CORE IS CRUMBLING BEHIND YOU';
+    if (data.far && core < 0.5) message = 'THE SHRINE IS CRUMBLING BEHIND YOU';
     else if (light === 0) message = 'YOU ARE IN THE DARK — PLANT A LUMEN';
+    else if (vitality < 0.06) message = 'THE DARK IS EATING THE ISLAND';
     if (message !== lastWarning) {
       warning.textContent = message;
       warning.classList.toggle('hidden', message === '');
@@ -132,15 +161,13 @@ export function createHud() {
     toastEl.textContent = message;
     toastEl.classList.add('show');
     window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 2100);
+    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 2200);
   }
 
   function setSeed(seed) {
     seedValue.textContent = String(seed);
   }
 
-  // The closing stats: how much of the island was alive at the end, how many crystals the player
-  // planted across the run, and how long they kept the dark off.
   function setGameOverStats(data) {
     const seconds = Math.max(0, Math.floor(data.survived || 0));
     const minutes = Math.floor(seconds / 60);

@@ -1,18 +1,21 @@
-// The island of LUMENFALL: seeded terrain generation, the floating rock, deep cave pockets with
-// lumen veins, and the chunked renderer (one InstancedMesh per block kind per 16x16 chunk).
+// The island of LUMENFALL.
 //
-// The world also owns the light field and the darkness timers that the lumen module fills in, so a
-// block's colour and its slow crumble can be drawn without asking any other module. Nothing here
-// knows about the player, the HUD or time-of-day: it is the stage, not the play.
+// One seeded world: a ragged floating rock, worm-carved caves hiding lumen veins, phosphor trees
+// burning on the surface, and a flattened shrine where the player wakes. Generation is pure data
+// and finishes before the first frame, so the same ?seed=N always produces the same island.
+//
+// This module also owns the chunked renderer. Every block is an instance; its colour comes from
+// the light field, and its size and crack overlay come from its decay timer. The renderer knows
+// nothing about the player, the HUD or the score — it is the stage, not the play.
 
 import {
-  AIR, MOSS, LOAM, STONE, DEEPSTONE, LUMEN, BLOCKS, MAX_LIGHT, isSolid,
+  AIR, MOSS, LOAM, STONE, DEEPSTONE, LUMEN, BARK, BLOCKS, MAX_LIGHT, isSolid,
 } from './blocks.js';
 
 const THREE = window.THREE;
 
 export const WORLD_X = 64;
-export const WORLD_Y = 48;
+export const WORLD_Y = 56;
 export const WORLD_Z = 64;
 export const CHUNK = 16;
 export const CHUNKS_X = WORLD_X / CHUNK;
@@ -21,12 +24,16 @@ export const CHUNKS_Z = WORLD_Z / CHUNK;
 const SX = WORLD_X;
 const SY = WORLD_Y;
 const SZ = WORLD_Z;
-const VOLUME = SX * SY * SZ;
+const PLANE = SX * SZ;
+const VOLUME = PLANE * SY;
+const TAU = Math.PI * 2;
 
-/** Flat index of a cell, the one order every array here uses. */
+/** Flat index of a cell. Every array in the game uses this order. */
 export function blockIndex(x, y, z) {
   return (y * SZ + z) * SX + x;
 }
+
+// --------------------------------------------------------------- random / noise
 
 function mulberry32(seed) {
   let a = seed | 0;
@@ -50,8 +57,12 @@ function hash3(x, y, z) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-function smoothstep(edge0, edge1, x) {
-  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+function clamp(value, min, max) {
+  return value < min ? min : value > max ? max : value;
+}
+
+function smoothstep(edge0, edge1, value) {
+  const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
 }
 
@@ -70,41 +81,78 @@ function valueNoise(x, z, seed) {
 }
 
 function fbm(x, z, seed) {
-  return valueNoise(x * 0.055, z * 0.055, seed) * 0.6
-    + valueNoise(x * 0.115, z * 0.115, seed + 7) * 0.27
-    + valueNoise(x * 0.24, z * 0.24, seed + 19) * 0.13;
+  return valueNoise(x * 0.055, z * 0.055, seed) * 0.58
+    + valueNoise(x * 0.115, z * 0.115, seed + 7) * 0.28
+    + valueNoise(x * 0.24, z * 0.24, seed + 19) * 0.14;
 }
 
+// ------------------------------------------------------------------- textures
+
 function makeGlowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
+  gradient.addColorStop(0, 'rgba(232, 255, 249, 1)');
+  gradient.addColorStop(0.16, 'rgba(150, 255, 233, 0.9)');
+  gradient.addColorStop(0.42, 'rgba(70, 230, 199, 0.28)');
+  gradient.addColorStop(0.72, 'rgba(30, 150, 130, 0.06)');
+  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 96, 96);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function makeCrackTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 64;
   const ctx = canvas.getContext('2d');
-  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gradient.addColorStop(0, 'rgba(214, 255, 244, 1)');
-  gradient.addColorStop(0.22, 'rgba(99, 255, 214, 0.72)');
-  gradient.addColorStop(0.58, 'rgba(38, 190, 158, 0.16)');
-  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(canvas);
+  const rng = mulberry32(0xc0ffee);
+  ctx.clearRect(0, 0, 64, 64);
+  ctx.lineCap = 'round';
+
+  for (let branch = 0; branch < 6; branch += 1) {
+    let x = 32 + (rng() - 0.5) * 12;
+    let y = 32 + (rng() - 0.5) * 12;
+    let angle = rng() * TAU;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    const steps = 3 + Math.floor(rng() * 3);
+    for (let step = 0; step < steps; step += 1) {
+      angle += (rng() - 0.5) * 1.5;
+      x = clamp(x + Math.cos(angle) * (7 + rng() * 6), 2, 62);
+      y = clamp(y + Math.sin(angle) * (7 + rng() * 6), 2, 62);
+      ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = 'rgba(7, 4, 9, 0.92)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 116, 92, 0.16)';
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
 }
 
-function makeBlockMaterial(block) {
-  if (block.glow) {
-    return new THREE.MeshLambertMaterial({
-      color: 0x0d2b26,
-      emissive: block.color,
-      emissiveIntensity: 0.95,
-      fog: true,
-    });
+function makeSolidMaterial(glow) {
+  // This Three build only applies InstancedMesh colours when vertexColors is on, so the shared box
+  // geometry below carries a white vertex-colour attribute for the instance colour to multiply.
+  if (glow) {
+    // Lumen crystals do not depend on the light field; they are the light field.
+    return new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: true });
   }
-  return new THREE.MeshLambertMaterial({ color: 0xffffff, fog: true });
+  return new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, fog: true });
 }
 
 /**
- * Build one island. Generation is complete before the first frame: data, natural lumen positions,
- * the spawn point and the core's block set all exist when this returns.
+ * Build one island. Returns live arrays plus the helpers that mine, place, trace and redraw it.
  */
 export function createWorld(seed) {
   const data = new Uint8Array(VOLUME);
@@ -112,25 +160,39 @@ export function createWorld(seed) {
   const litEver = new Uint8Array(VOLUME);
   const darkTimer = new Float32Array(VOLUME);
   const crumbleT = new Uint8Array(VOLUME);
-  const heights = new Int16Array(SX * SZ);
+  const heights = new Int16Array(PLANE);
 
   const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const white = new Float32Array(boxGeometry.attributes.position.count * 3).fill(1);
+  boxGeometry.setAttribute('color', new THREE.BufferAttribute(white, 3));
   const dummy = new THREE.Object3D();
-  const tint = new THREE.Color(0x3a1020);
   const tmpColor = new THREE.Color();
+  const decayColor = new THREE.Color(0x3a0a12);
 
   const materials = new Map();
   for (const block of BLOCKS) {
-    if (block.id !== AIR) materials.set(block.id, makeBlockMaterial(block));
+    if (block.id !== AIR) materials.set(block.id, makeSolidMaterial(block.glow));
   }
 
   const glowTexture = makeGlowTexture();
   const glowBaseMaterial = new THREE.SpriteMaterial({
     map: glowTexture,
-    color: 0x9bffe4,
+    color: 0x2fe6c4,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
+    fog: true,
+  });
+
+  const crackTexture = makeCrackTexture();
+  const crackMaterial = new THREE.MeshBasicMaterial({
+    map: crackTexture,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
     fog: true,
   });
 
@@ -155,7 +217,8 @@ export function createWorld(seed) {
     coreTotal: 0,
     totalBlocks: 0,
     built: false,
-    spawn: { x: 32, y: 24, z: 32, yaw: Math.PI / 2 },
+    mining: { index: -1, progress: 0 },
+    spawn: { x: SX / 2 + 4.4, y: 30, z: SZ / 2 + 4.4, yaw: Math.PI / 4, pitch: -0.16 },
     onLightChanged: null,
     onCrack: null,
     onCrumble: null,
@@ -182,34 +245,78 @@ export function createWorld(seed) {
   world.surfaceAt = function surfaceAt(x, z) {
     if (x < 0 || x >= SX || z < 0 || z >= SZ) return -1;
     for (let y = SY - 1; y >= 0; y -= 1) {
-      if (isSolid(world.get(x, y, z))) return y;
+      if (isSolid(data[(y * SZ + z) * SX + x])) return y;
     }
     return -1;
-  };
-
-  /** Mark a block changed and queue its chunk for a rebuild; core blocks leave the core set. */
-  world.setBlock = function setBlock(x, y, z, id) {
-    if (!inBounds(x, y, z)) return false;
-    const index = (y * SZ + z) * SX + x;
-    if (data[index] === id) return false;
-    data[index] = id;
-    if (id !== AIR) {
-      // A freshly placed block starts its life with a clean slate.
-      litEver[index] = 0;
-      darkTimer[index] = 0;
-      crumbleT[index] = 0;
-    }
-    if (world.core.has(index)) world.core.delete(index);
-    const chunk = world.chunks[(Math.floor(z / CHUNK) * CHUNKS_X) + Math.floor(x / CHUNK)];
-    if (chunk) chunk.dirty = true;
-    return true;
   };
 
   world.isCore = function isCore(x, y, z) {
     return world.core.has((y * SZ + z) * SX + x);
   };
 
-  // ------------------------------------------------------------- generation
+  // ------------------------------------------------------------- chunk dirtiness
+
+  function markChunk(cx, cz) {
+    const chunk = world.chunks[cz * CHUNKS_X + cx];
+    if (chunk) chunk.dirty = true;
+  }
+
+  /** Queue the chunk of a cell, plus a neighbour when the cell sits on a chunk seam. */
+  function touch(x, z) {
+    const cx = Math.floor(x / CHUNK);
+    const cz = Math.floor(z / CHUNK);
+    markChunk(cx, cz);
+    if (x % CHUNK === 0 && cx > 0) markChunk(cx - 1, cz);
+    if (x % CHUNK === CHUNK - 1 && cx < CHUNKS_X - 1) markChunk(cx + 1, cz);
+    if (z % CHUNK === 0 && cz > 0) markChunk(cx, cz - 1);
+    if (z % CHUNK === CHUNK - 1 && cz < CHUNKS_Z - 1) markChunk(cx, cz + 1);
+  }
+
+  function markIndex(index) {
+    const x = index % SX;
+    const z = Math.floor(index / SX) % SZ;
+    touch(x, z);
+  }
+
+  /** Change one cell. Returns false when the cell already held that block. */
+  world.setBlock = function setBlock(x, y, z, id) {
+    if (!inBounds(x, y, z)) return false;
+    const index = (y * SZ + z) * SX + x;
+    if (data[index] === id) return false;
+    data[index] = id;
+    litEver[index] = 0;
+    darkTimer[index] = 0;
+    crumbleT[index] = 0;
+    if (world.core.has(index)) world.core.delete(index);
+    if (world.mining.index === index) {
+      world.mining.index = -1;
+      world.mining.progress = 0;
+    }
+    touch(x, z);
+    return true;
+  };
+
+  /** Draw mining cracks on one cell without changing the block data. */
+  world.setMining = function setMining(x, y, z, progress) {
+    let index = -1;
+    if (inBounds(x, y, z)) index = (y * SZ + z) * SX + x;
+    const value = clamp(progress || 0, 0, 1);
+    if (index === world.mining.index && Math.abs(value - world.mining.progress) < 0.025) return;
+    const previous = world.mining.index;
+    world.mining.index = index;
+    world.mining.progress = value;
+    if (previous >= 0) markIndex(previous);
+    if (index >= 0) markIndex(index);
+  };
+
+  world.clearMining = function clearMining() {
+    const previous = world.mining.index;
+    world.mining.index = -1;
+    world.mining.progress = 0;
+    if (previous >= 0) markIndex(previous);
+  };
+
+  // ------------------------------------------------------------------ generation
 
   function carveSphere(cx, cy, cz, radius) {
     const r = Math.ceil(radius);
@@ -217,10 +324,10 @@ export function createWorld(seed) {
       for (let dz = -r; dz <= r; dz += 1) {
         for (let dx = -r; dx <= r; dx += 1) {
           if (dx * dx + dy * dy * 1.35 + dz * dz > radius * radius) continue;
-          const x = cx + dx;
-          const y = cy + dy;
-          const z = cz + dz;
-          if (!inBounds(x, y, z) || y < 2) continue;
+          const x = Math.round(cx + dx);
+          const y = Math.round(cy + dy);
+          const z = Math.round(cz + dz);
+          if (!inBounds(x, y, z) || y < 2 || y > SY - 3) continue;
           data[(y * SZ + z) * SX + x] = AIR;
         }
       }
@@ -236,88 +343,70 @@ export function createWorld(seed) {
   function generate() {
     const rand = mulberry32(seed);
     data.fill(AIR);
+    heights.fill(-1);
 
-    // A ragged floating island: high in the middle, thinning to nothing at the rim.
+    // A floating island: high and broad at the centre, thinning to a ragged rim.
     for (let z = 0; z < SZ; z += 1) {
       for (let x = 0; x < SX; x += 1) {
-        const edge = Math.max(Math.abs(x - SX / 2), Math.abs(z - SZ / 2)) / (SX / 2);
-        const inside = 1 - smoothstep(0.62, 0.99, edge);
-        if (inside <= 0.015) {
-          heights[z * SX + x] = -1;
-          continue;
-        }
-        const n = fbm(x, z, seed);
-        const h = Math.max(4, Math.round(8 + inside * 15 + (n - 0.5) * 11 * inside));
+        const nx = ((x + 0.5) / SX) * 2 - 1;
+        const nz = ((z + 0.5) / SZ) * 2 - 1;
+        const radius = Math.hypot(nx, nz);
+        const warp = (fbm(x * 0.065 + 13.1, z * 0.065 - 7.7, seed + 5) - 0.5) * 0.34;
+        const inside = 1 - smoothstep(0.58 + warp, 0.98 + warp, radius);
+        if (inside <= 0.02) continue;
+
+        const broad = fbm(x * 0.035, z * 0.035, seed + 11);
+        const fine = fbm(x * 0.11, z * 0.11, seed + 23);
+        const h = Math.round(12 + inside * 15 + (broad - 0.5) * 13 * inside + (fine - 0.5) * 4 * inside);
         heights[z * SX + x] = h;
-        const depth = 5 + Math.floor(rand() * 8);
-        const bottom = Math.max(0, h - depth);
+        const depth = 4 + Math.floor(rand() * 9) + Math.round(inside * 5);
+        const bottom = Math.max(1, h - depth);
+
         for (let y = bottom; y <= h; y += 1) {
           let id = STONE;
           if (y === h) id = MOSS;
           else if (y > h - 3) id = LOAM;
-          else if (y < 11) id = DEEPSTONE;
+          else if (y < 10) id = DEEPSTONE;
           data[(y * SZ + z) * SX + x] = id;
         }
       }
     }
 
-    // Cave pockets, each a knot of three carved blobs. They hide the lumen veins.
-    const caves = [];
-    for (let c = 0; c < 6; c += 1) {
-      let cx = 10 + Math.floor(rand() * 44);
-      let cz = 10 + Math.floor(rand() * 44);
-      const cy = 6 + Math.floor(rand() * 9);
-      for (let blob = 0; blob < 3; blob += 1) {
-        const bx = cx + Math.round((rand() - 0.5) * 5);
-        const by = cy + Math.round((rand() - 0.5) * 3);
-        const bz = cz + Math.round((rand() - 0.5) * 5);
-        carveSphere(bx, by, bz, 1.9 + rand() * 2.1);
+    // Caves: wandering worms with occasional chambers. These hide the lumen veins.
+    const cavePaths = [];
+    for (let cave = 0; cave < 5; cave += 1) {
+      let x = 10 + Math.floor(rand() * 44);
+      let z = 10 + Math.floor(rand() * 44);
+      let y = 6 + Math.floor(rand() * 9);
+      let angle = rand() * TAU;
+      const path = [];
+      const steps = 46 + Math.floor(rand() * 28);
+      for (let step = 0; step < steps; step += 1) {
+        angle += (rand() - 0.5) * 0.9;
+        const drift = 0.6 + rand() * 0.9;
+        x = clamp(x + Math.cos(angle) * drift, 3, SX - 4);
+        z = clamp(z + Math.sin(angle) * drift, 3, SZ - 4);
+        y = clamp(y + (rand() - 0.5) * 1.1, 5, 19);
+        const chamber = step % 16 === 0;
+        carveSphere(x, y, z, (chamber ? 2.7 : 1.25) + rand() * 0.8);
+        path.push({ x: Math.round(x), y: Math.round(y), z: Math.round(z) });
       }
-      caves.push({ x: cx, y: cy, z: cz });
+      cavePaths.push(path);
     }
 
-    // Embed glowing crystals in cave walls and floors, exposed to the cave air.
-    for (const cave of caves) {
-      let placed = 0;
-      for (let tries = 0; tries < 500 && placed < 7; tries += 1) {
-        const x = cave.x + Math.round((rand() - 0.5) * 11);
-        const y = cave.y + Math.round((rand() - 0.5) * 7);
-        const z = cave.z + Math.round((rand() - 0.5) * 11);
-        if (!inBounds(x, y, z) || y < 2) continue;
-        const index = (y * SZ + z) * SX + x;
-        if (data[index] === AIR || data[index] === LUMEN) continue;
-        if (!hasAirNeighbour(x, y, z)) continue;
-        data[index] = LUMEN;
-        placed += 1;
-      }
-    }
-
-    // A few shards on the surface, so the first walk has a direction to follow.
-    const shardSpots = [
-      [14, 15], [48, 18], [21, 47], [44, 45], [17, 30],
-    ];
-    for (const [x, z] of shardSpots) {
-      const top = world.surfaceAt(x, z);
-      if (top > 1) {
-        const y = top + 1;
-        if (world.get(x, y, z) === AIR) data[(y * SZ + z) * SX + x] = LUMEN;
-      }
-    }
-
-    // Flatten a small shelf for the spawn and raise the core crystal at its middle.
-    const centreX = 32;
-    const centreZ = 32;
+    // A flat shrine for the spawn, whatever the caves did underneath it.
+    const centreX = SX >> 1;
+    const centreZ = SZ >> 1;
     const ground = world.surfaceAt(centreX, centreZ);
-    const shelfY = Math.max(6, ground);
-    for (let dz = -5; dz <= 5; dz += 1) {
-      for (let dx = -5; dx <= 5; dx += 1) {
-        if (dx * dx + dz * dz > 26) continue;
+    const shelfY = Math.max(12, ground);
+    for (let dz = -6; dz <= 6; dz += 1) {
+      for (let dx = -6; dx <= 6; dx += 1) {
+        if (dx * dx + dz * dz > 33) continue;
         const x = centreX + dx;
         const z = centreZ + dz;
         if (!inBounds(x, shelfY, z)) continue;
-        for (let y = shelfY + 1; y < SY; y += 1) {
-          const index = (y * SZ + z) * SX + x;
-          if (data[index] !== AIR) data[index] = AIR;
+        for (let y = shelfY + 1; y < Math.min(SY, shelfY + 8); y += 1) {
+          data[(y * SZ + z) * SX + x] = AIR;
         }
         for (let y = Math.max(0, shelfY - 3); y <= shelfY; y += 1) {
           const index = (y * SZ + z) * SX + x;
@@ -327,29 +416,130 @@ export function createWorld(seed) {
       }
     }
 
+    // The shrine beacon: a bright spine and four lanterns around it.
     const beacon = [
-      [0, 1, 0], [0, 2, 0], [0, 3, 0],
-      [1, 1, 0], [-1, 1, 0], [0, 1, 1], [0, 1, -1],
+      [0, 1, 0], [0, 2, 0], [2, 1, 0], [-2, 1, 0], [0, 1, 2], [0, 1, -2],
     ];
     for (const [dx, dy, dz] of beacon) {
-      const index = ((shelfY + dy) * SZ + (centreZ + dz)) * SX + (centreX + dx);
-      data[index] = LUMEN;
+      const x = centreX + dx;
+      const y = shelfY + dy;
+      const z = centreZ + dz;
+      if (!inBounds(x, y, z)) continue;
+      data[(y * SZ + z) * SX + x] = LUMEN;
     }
 
-    world.spawn = {
-      x: centreX + 4.5,
-      y: shelfY + 1,
-      z: centreZ + 0.5,
-      yaw: Math.PI / 2,
-      pitch: -0.12,
-    };
+    // Phosphor trees: dark trunks holding up a crown of living light. They are the surface's
+    // natural light, and they will dim like everything the island grew.
+    function plantTree(x, z) {
+      const top = world.surfaceAt(x, z);
+      if (top < 10 || top > SY - 14) return false;
+      if (world.get(x, top, z) !== MOSS) return false;
 
-    // The spawn core: every solid block on the shelf around the crystal.
+      for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const neighbour = world.surfaceAt(x + ox, z + oz);
+        if (neighbour < 0 || Math.abs(neighbour - top) > 2) return false;
+      }
+
+      const trunk = 3 + Math.floor(rand() * 3);
+      for (let y = 1; y <= trunk; y += 1) {
+        if (world.get(x, top + y, z) !== AIR) return false;
+      }
+
+      for (let y = 1; y <= trunk; y += 1) {
+        data[((top + y) * SZ + z) * SX + x] = BARK;
+      }
+
+      const crownY = top + trunk;
+      const crown = 1.8 + rand() * 0.7;
+      for (let dy = -1; dy <= 2; dy += 1) {
+        for (let oz = -2; oz <= 2; oz += 1) {
+          for (let ox = -2; ox <= 2; ox += 1) {
+            if (rand() < 0.3) continue;
+            const lift = dy - 0.35;
+            if (ox * ox + lift * lift * 1.45 + oz * oz > crown * crown) continue;
+            const lx = x + ox;
+            const ly = crownY + dy;
+            const lz = z + oz;
+            if (!inBounds(lx, ly, lz)) continue;
+            const index = (ly * SZ + lz) * SX + lx;
+            if (data[index] !== AIR) continue;
+            data[index] = LUMEN;
+          }
+        }
+      }
+      return true;
+    }
+
+    let trees = 0;
+    for (let attempt = 0; attempt < 400 && trees < 8; attempt += 1) {
+      const x = 6 + Math.floor(rand() * (SX - 12));
+      const z = 6 + Math.floor(rand() * (SZ - 12));
+      const dx = x - centreX;
+      const dz = z - centreZ;
+      if (dx * dx + dz * dz < 13 * 13) continue;
+      if (plantTree(x, z)) trees += 1;
+    }
+
+    // Elders at fixed bearings so every island has a few trees facing the shrine.
+    for (const [x, z] of [[centreX - 11, centreZ - 8], [centreX + 11, centreZ - 9], [centreX - 10, centreZ + 11]]) {
+      if (plantTree(x, z)) trees += 1;
+    }
+
+    // Lumen veins in the cave walls and floors: clusters of crystals exposed to cave air.
+    for (const path of cavePaths) {
+      let placed = 0;
+      for (let attempt = 0; attempt < 420 && placed < 7; attempt += 1) {
+        const point = path[Math.floor(rand() * path.length)];
+        const x = point.x + Math.round((rand() - 0.5) * 7);
+        const y = point.y + Math.round((rand() - 0.5) * 5);
+        const z = point.z + Math.round((rand() - 0.5) * 7);
+        if (!inBounds(x, y, z) || y < 3) continue;
+        const index = (y * SZ + z) * SX + x;
+        if (data[index] === AIR || data[index] === LUMEN || data[index] === BARK) continue;
+        if (!hasAirNeighbour(x, y, z)) continue;
+        data[index] = LUMEN;
+        placed += 1;
+
+        // Let a vein grow a little, but only into stone that touches cave air.
+        for (let n = 0; n < 2; n += 1) {
+          const ox = x + Math.round((rand() - 0.5) * 3);
+          const oy = y + Math.round((rand() - 0.5) * 2);
+          const oz = z + Math.round((rand() - 0.5) * 3);
+          if (!inBounds(ox, oy, oz)) continue;
+          const neighbourIndex = (oy * SZ + oz) * SX + ox;
+          const id = data[neighbourIndex];
+          if (id === AIR || id === LUMEN || id === BARK || id === MOSS) continue;
+          if (!hasAirNeighbour(ox, oy, oz)) continue;
+          data[neighbourIndex] = LUMEN;
+        }
+      }
+    }
+
+    // A few surface shards mark the way outward from the shrine.
+    for (let shard = 0; shard < 8; shard += 1) {
+      const x = 6 + Math.floor(rand() * (SX - 12));
+      const z = 6 + Math.floor(rand() * (SZ - 12));
+      const top = world.surfaceAt(x, z);
+      if (top < 10 || top > SY - 3) continue;
+      if (world.get(x, top + 1, z) !== AIR) continue;
+      data[((top + 1) * SZ + z) * SX + x] = LUMEN;
+    }
+
+    // Remember the crystals the island grew. They burn down with age; planted ones never do.
+    world.naturalLumen.length = 0;
+    let solids = 0;
+    for (let index = 0; index < VOLUME; index += 1) {
+      if (data[index] === LUMEN) world.naturalLumen.push(index);
+      if (data[index] !== AIR) solids += 1;
+    }
+    world.totalBlocks = solids;
+
+    // The spawn core: the shelf, the beacon, and everything holding them up.
     world.core.clear();
     for (let dz = -7; dz <= 7; dz += 1) {
       for (let dx = -7; dx <= 7; dx += 1) {
         if (dx * dx + dz * dz > 49) continue;
-        for (let dy = -2; dy <= 1; dy += 1) {
+        for (let dy = -3; dy <= 2; dy += 1) {
           const x = centreX + dx;
           const y = shelfY + dy;
           const z = centreZ + dz;
@@ -361,19 +551,16 @@ export function createWorld(seed) {
     }
     world.coreTotal = world.core.size;
 
-    // Remember which crystals the island grew: their light will fade with time, while a crystal
-    // the player plants burns at full strength forever.
-    world.naturalLumen.length = 0;
-    let solidCount = 0;
-    for (let index = 0; index < VOLUME; index += 1) {
-      if (data[index] === LUMEN) world.naturalLumen.push(index);
-      if (data[index] !== AIR) solidCount += 1;
-    }
-    // The denominator of the HUD's vitality bar: how much island there was before the dark.
-    world.totalBlocks = solidCount;
+    world.spawn = {
+      x: centreX + 4.4,
+      y: shelfY + 1.02,
+      z: centreZ + 4.4,
+      yaw: Math.PI / 4,
+      pitch: -0.16,
+    };
   }
 
-  // ----------------------------------------------------------------- chunks
+  // --------------------------------------------------------------------- chunks
 
   function makeChunk(cx, cz) {
     const chunk = {
@@ -381,8 +568,8 @@ export function createWorld(seed) {
       cz,
       group: new THREE.Group(),
       meshes: new Map(),
-      dirty: false,
-      seeded: false,
+      crackMesh: null,
+      dirty: true,
     };
     world.group.add(chunk.group);
     return chunk;
@@ -390,21 +577,37 @@ export function createWorld(seed) {
 
   function ensureMesh(chunk, type, needed) {
     let mesh = chunk.meshes.get(type);
-    const capacity = mesh ? mesh.instanceMatrix.count : 0;
-    if (mesh && needed <= capacity) return mesh;
+    if (mesh && needed <= mesh.instanceMatrix.count) return mesh;
     if (mesh) {
       chunk.group.remove(mesh);
       mesh.dispose();
     }
-    const cap = Math.max(needed, 24);
-    mesh = new THREE.InstancedMesh(boxGeometry, materials.get(type), cap);
+    const capacity = Math.max(needed, 20);
+    mesh = new THREE.InstancedMesh(boxGeometry, materials.get(type), capacity);
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    // Allocate the colour buffer now so setColorAt never has to grow it mid-frame.
+    // Allocate the colour buffer now so it never has to grow mid-render.
     mesh.setColorAt(0, tmpColor.setRGB(1, 1, 1));
     if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     chunk.group.add(mesh);
     chunk.meshes.set(type, mesh);
+    return mesh;
+  }
+
+  function ensureCrackMesh(chunk, needed) {
+    let mesh = chunk.crackMesh;
+    if (mesh && needed <= mesh.instanceMatrix.count) return mesh;
+    if (mesh) {
+      chunk.group.remove(mesh);
+      mesh.dispose();
+    }
+    const capacity = Math.max(needed, 16);
+    mesh = new THREE.InstancedMesh(boxGeometry, crackMaterial, capacity);
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.count = 0;
+    chunk.group.add(mesh);
+    chunk.crackMesh = mesh;
     return mesh;
   }
 
@@ -415,6 +618,13 @@ export function createWorld(seed) {
       || world.get(x, y, z + 1) === AIR || world.get(x, y, z - 1) === AIR;
   }
 
+  function decayStage(index, id) {
+    if (BLOCKS[id].glow) return 0;
+    let stage = crumbleT[index] / 255;
+    if (world.mining.index === index) stage = Math.max(stage, world.mining.progress * 0.85);
+    return Math.min(1, stage);
+  }
+
   const visibleScratch = new Uint32Array(CHUNK * CHUNK * SY);
 
   function rebuildChunk(chunk) {
@@ -422,20 +632,19 @@ export function createWorld(seed) {
     const z0 = chunk.cz * CHUNK;
     const counts = new Uint32Array(BLOCKS.length);
     let visible = 0;
-    let z;
-    let x;
-    let y;
+    let crackCount = 0;
 
-    // One walk finds every block with a face in the air and remembers it for the fill pass.
-    for (z = z0; z < z0 + CHUNK; z += 1) {
-      for (x = x0; x < x0 + CHUNK; x += 1) {
-        for (y = 0; y < SY; y += 1) {
+    // First walk: find every block with at least one face in the air.
+    for (let z = z0; z < z0 + CHUNK; z += 1) {
+      for (let x = x0; x < x0 + CHUNK; x += 1) {
+        for (let y = 0; y < SY; y += 1) {
           const index = (y * SZ + z) * SX + x;
           const id = data[index];
           if (id === AIR || !exposed(x, y, z)) continue;
           visibleScratch[visible] = index;
           visible += 1;
           counts[id] += 1;
+          if (decayStage(index, id) > 0.04) crackCount += 1;
         }
       }
     }
@@ -446,7 +655,13 @@ export function createWorld(seed) {
       if (mesh) mesh.count = 0;
     }
 
+    let crackMesh = chunk.crackMesh;
+    if (crackCount > 0) crackMesh = ensureCrackMesh(chunk, crackCount);
+    if (crackMesh) crackMesh.count = 0;
+
     const cursor = new Uint32Array(BLOCKS.length);
+    let crackSlot = 0;
+
     for (let v = 0; v < visible; v += 1) {
       const index = visibleScratch[v];
       const id = data[index];
@@ -455,37 +670,50 @@ export function createWorld(seed) {
       const slot = cursor[id];
       if (slot >= mesh.instanceMatrix.count) continue;
       cursor[id] = slot + 1;
-      z = Math.floor(index / SX) % SZ;
-      y = Math.floor(index / (SX * SZ));
-      x = index % SX;
 
+      const x = index % SX;
+      const z = Math.floor(index / SX) % SZ;
+      const y = Math.floor(index / (SX * SZ));
       const block = BLOCKS[id];
-      const progress = block.glow ? 0 : crumbleT[index] / 255;
-      // Quantised into seven visible stages: the block shrinks and sinks in steps, so decay reads
-      // as cracking apart rather than a smooth squash. Crack particles fire at the stage edges.
-      const stage = Math.floor(progress * 7) / 7;
-      const shrink = 1 - stage * 0.34;
-      const sink = block.glow ? 0 : stage * 0.48;
-      const jitter = stage > 0 ? (hash3(x, y, z) - 0.5) * 0.1 * stage : 0;
+      const stage = decayStage(index, id);
 
-      dummy.position.set(x + 0.5 + jitter, y + 0.5 - sink, z + 0.5 - jitter * 0.7);
-      dummy.rotation.set(0, jitter * 0.6, 0);
+      // Decay is quantised into visible steps: the block shrinks, sinks and tilts a little.
+      const step = Math.floor(stage * 8) / 8;
+      const shrink = 1 - step * 0.3;
+      const sink = step * 0.4;
+      const jitter = step > 0 ? (hash3(x, y, z) - 0.5) * 0.12 * step : 0;
+
+      dummy.position.set(x + 0.5 + jitter, y + 0.5 - sink, z + 0.5 - jitter * 0.6);
+      dummy.rotation.set(jitter * 0.5, jitter * 1.2, 0);
       dummy.scale.set(shrink, shrink, shrink);
       dummy.updateMatrix();
       mesh.setMatrixAt(slot, dummy.matrix);
 
       if (block.glow) {
-        tmpColor.setRGB(1, 1, 1);
+        const power = Math.min(MAX_LIGHT, light[index]) / MAX_LIGHT;
+        tmpColor.setHex(block.color).multiplyScalar(0.6 + power * 0.4);
       } else {
         const level = Math.min(MAX_LIGHT, light[index]);
-        const lit = 0.17 + 0.83 * Math.pow(level / MAX_LIGHT, 0.72);
-        const variation = 0.87 + hash3(x, y, z) * 0.26;
-        tmpColor.setHex(block.color).multiplyScalar(lit * variation * (1 - stage * 0.5));
-        if (stage > 0) tmpColor.lerp(tint, stage * 0.65);
+        const lit = 0.12 + 0.88 * Math.pow(level / MAX_LIGHT, 0.72);
+        const variation = 0.88 + hash3(x, y, z) * 0.2;
+        tmpColor.setHex(block.color).multiplyScalar(lit * variation);
+        if (step > 0) {
+          tmpColor.lerp(decayColor, step * 0.55);
+          tmpColor.multiplyScalar(1 - step * 0.22);
+        }
       }
       mesh.setColorAt(slot, tmpColor);
-    }
 
+      if (stage > 0.04 && crackMesh && crackSlot < crackMesh.instanceMatrix.count) {
+        dummy.position.set(x + 0.5, y + 0.5 - sink, z + 0.5);
+        dummy.rotation.set(0, 0, 0);
+        const crackScale = shrink * 1.012;
+        dummy.scale.set(crackScale, crackScale, crackScale);
+        dummy.updateMatrix();
+        crackMesh.setMatrixAt(crackSlot, dummy.matrix);
+        crackSlot += 1;
+      }
+    }
 
     for (let id = 1; id < BLOCKS.length; id += 1) {
       const mesh = chunk.meshes.get(id);
@@ -494,11 +722,14 @@ export function createWorld(seed) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    if (crackMesh) {
+      crackMesh.count = crackSlot;
+      crackMesh.instanceMatrix.needsUpdate = true;
+    }
     chunk.dirty = false;
-    chunk.seeded = true;
   }
 
-  world.rebuildChunk = function rebuild(x, z) {
+  world.rebuildChunkAt = function rebuildChunkAt(x, z) {
     const cx = Math.floor(x / CHUNK);
     const cz = Math.floor(z / CHUNK);
     const chunk = world.chunks[cz * CHUNKS_X + cx];
@@ -512,8 +743,8 @@ export function createWorld(seed) {
   };
 
   /**
-   * Redraw only what a light update touched. The first call builds every chunk (nothing is on
-   * screen yet); afterwards only the given chunks and any the player edited are rebuilt.
+   * Redraw what a light update touched. The first call builds the whole island; afterwards only
+   * the listed chunks and any edited chunks are rebuilt.
    */
   world.applyLighting = function applyLighting(chunkIndices) {
     if (!world.built) {
@@ -534,8 +765,9 @@ export function createWorld(seed) {
     if (typeof world.onMeshesReady === 'function') world.onMeshesReady();
   };
 
-  // Soft additive halos over every living crystal, pooled so rebuilds allocate nothing.
+  // Soft additive halos over the crystals, so light has a visible source in the dark.
   const glowSprites = [];
+
   function syncGlows() {
     const cells = world.lumenCells;
     for (let i = 0; i < cells.length; i += 1) {
@@ -543,7 +775,7 @@ export function createWorld(seed) {
       let sprite = glowSprites[i];
       if (!sprite) {
         sprite = new THREE.Sprite(glowBaseMaterial.clone());
-        sprite.renderOrder = 2;
+        sprite.renderOrder = 3;
         world.glowGroup.add(sprite);
         glowSprites[i] = sprite;
       }
@@ -552,10 +784,10 @@ export function createWorld(seed) {
       const y = Math.floor(index / (SX * SZ));
       const power = light[index];
       sprite.position.set(x + 0.5, y + 0.5, z + 0.5);
-      const size = 1.9 + (power / MAX_LIGHT) * 2.4;
+      const size = 0.5 + (power / MAX_LIGHT) * 0.85;
       sprite.scale.set(size, size, 1);
-      sprite.material.opacity = 0.16 + (power / MAX_LIGHT) * 0.44;
-      sprite.visible = power > 1;
+      sprite.material.opacity = 0.04 + (power / MAX_LIGHT) * 0.13;
+      sprite.visible = power > 0;
     }
     for (let i = cells.length; i < glowSprites.length; i += 1) glowSprites[i].visible = false;
   }
@@ -566,11 +798,11 @@ export function createWorld(seed) {
     }
   }
 
-  // --------------------------------------------------------------- raycast
+  // ------------------------------------------------------------------- raycast
 
   /**
-   * Amanatides–Woo voxel traversal: which block a ray from `origin` along `direction` hits first,
-   * and which face it entered through (the face's normal points back at the shooter).
+   * Amanatides–Woo voxel traversal. Returns the first solid block along the ray, the face it was
+   * entered through, and the block id — everything mining and placing need.
    */
   world.raycast = function raycast(origin, direction, maxDistance) {
     let x = Math.floor(origin.x);
@@ -622,16 +854,16 @@ export function createWorld(seed) {
     return null;
   };
 
-  // ------------------------------------------------------------- frame tick
+  // ----------------------------------------------------------------- frame tick
 
+  /** Rebuild a small budget of dirty chunks per frame so edits never stall the frame. */
   world.update = function update(dt, budget) {
-    world.age += dt;
     let rebuilt = 0;
     for (const chunk of world.chunks) {
       if (!chunk.dirty) continue;
       rebuildChunk(chunk);
       rebuilt += 1;
-      if (rebuilt >= budget) break;
+      if (rebuilt >= (budget || 2)) break;
     }
   };
 
@@ -641,13 +873,19 @@ export function createWorld(seed) {
         chunk.group.remove(mesh);
         mesh.dispose();
       }
+      if (chunk.crackMesh) {
+        chunk.group.remove(chunk.crackMesh);
+        chunk.crackMesh.dispose();
+      }
     }
-    for (const mesh of Array.from(world.group.children)) world.group.remove(mesh);
+    for (const child of Array.from(world.group.children)) world.group.remove(child);
     for (const material of materials.values()) material.dispose();
     for (const sprite of glowSprites) sprite.material.dispose();
     boxGeometry.dispose();
     glowTexture.dispose();
     glowBaseMaterial.dispose();
+    crackTexture.dispose();
+    crackMaterial.dispose();
   };
 
   generate();

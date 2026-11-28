@@ -1,25 +1,39 @@
-// Drifting fog for the title and game-over screens: a transparent canvas of slow teal motes and
-// larger soft orbs, drawn only while its screen is on show. It is the dark itself, breathing.
+// The dark itself, breathing.
+//
+// A transparent canvas of slow teal motes and a few large soft orbs, drawn only while its screen
+// is visible. It is decoration, but it keeps the title and ending from feeling like static pages.
 
-const MOTE_COUNT = 64;
+const MOTE_COUNT = 70;
+
+function mulberry32(seed) {
+  let a = seed | 0;
+  return function random() {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 export function createFog() {
   const canvases = Array.from(document.querySelectorAll('canvas.fog-canvas'));
   if (canvases.length === 0) return;
+
+  const random = mulberry32(0x1f0c0de);
 
   const layers = canvases.map((canvas) => {
     const ctx = canvas.getContext('2d');
     const motes = [];
     for (let i = 0; i < MOTE_COUNT; i += 1) {
       motes.push({
-        x: Math.random(),
-        y: Math.random(),
-        radius: 0.6 + Math.random() * 2.4,
-        speed: 0.004 + Math.random() * 0.012,
-        drift: Math.random() * Math.PI * 2,
-        driftSpeed: 0.2 + Math.random() * 0.5,
-        alpha: 0.12 + Math.random() * 0.38,
-        big: Math.random() < 0.16,
+        x: random(),
+        y: random(),
+        radius: 0.6 + random() * 2.2,
+        speed: 0.003 + random() * 0.011,
+        drift: random() * Math.PI * 2,
+        driftSpeed: 0.2 + random() * 0.5,
+        alpha: 0.12 + random() * 0.36,
+        big: random() < 0.14,
       });
     }
     return { canvas, ctx, motes, width: 0, height: 0 };
@@ -49,16 +63,16 @@ export function createFog() {
       mote.y -= mote.speed * dt;
       if (mote.y < -0.05) {
         mote.y = 1.05;
-        mote.x = Math.random();
+        mote.x = random();
       }
       mote.drift += mote.driftSpeed * dt;
-      const x = (mote.x + Math.sin(mote.drift) * 0.012) * width;
+      const x = (mote.x + Math.sin(mote.drift) * 0.014) * width;
       const y = mote.y * height;
       const radius = mote.radius * (mote.big ? 7 : 1) * (width / 1280 + 0.55);
       const gradient = ctx.createRadialGradient(x, y, 0, x, y, Math.max(1, radius));
       if (mote.big) {
-        gradient.addColorStop(0, `rgba(40, 150, 132, ${mote.alpha * 0.22})`);
-        gradient.addColorStop(0.55, `rgba(24, 92, 86, ${mote.alpha * 0.1})`);
+        gradient.addColorStop(0, `rgba(40, 150, 132, ${mote.alpha * 0.2})`);
+        gradient.addColorStop(0.55, `rgba(24, 92, 86, ${mote.alpha * 0.09})`);
         gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
       } else {
         gradient.addColorStop(0, `rgba(150, 255, 226, ${mote.alpha})`);

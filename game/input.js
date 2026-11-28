@@ -1,6 +1,8 @@
-// Keyboard, mouse and pointer lock. Held keys are read straight by the loop; one-shot things (a
-// click, a hotbar key, a wheel notch) are queued and taken exactly once, so no click is lost or
-// doubled between frames. Mouse look only accumulates while the pointer is locked to the canvas.
+// Keyboard, mouse and pointer lock.
+//
+// Held keys are read directly by the frame loop. One-shot things — a click, a hotbar digit, a
+// wheel notch — are queued and taken exactly once, so no input is lost or doubled between frames.
+// Mouse look only accumulates while the pointer is locked to the canvas.
 
 export function createInput(canvas) {
   const held = new Set();

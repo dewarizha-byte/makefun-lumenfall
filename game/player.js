@@ -1,28 +1,33 @@
-// The wanderer: a box body that walks, jumps and falls through the voxel grid, stops against every
-// solid block axis by axis, keeps the pouch of blocks, and carries the camera.
+// The wanderer.
 //
-// Physics is stepped at a fixed small size so a fast fall cannot tunnel through the island; the
-// player is drawn nowhere — the camera is the body's eye.
+// A box body that walks, sprints and jumps through the voxel grid, refuses to pass through solid
+// blocks axis by axis, and carries the pouch and the camera. Physics runs in small fixed steps so a
+// fast fall can never tunnel through the island. The body is never drawn: the eye is the camera.
 
 import {
-  HOTBAR, LOAM, STONE, MOSS, DEEPSTONE, LUMEN, blockOf,
+  HOTBAR, LOAM, STONE, BARK, MOSS, LUMEN, blockOf,
 } from './blocks.js';
 
 const THREE = window.THREE;
 
 export const PLAYER = {
-  radius: 0.31,
+  radius: 0.3,
   height: 1.78,
-  eye: 1.62,
-  speed: 5.2,
-  sprint: 7.5,
-  jump: 8.9,
-  gravity: 30,
-  reach: 6.2,
+  eye: 1.6,
+  speed: 5.3,
+  sprint: 7.9,
+  jump: 8.7,
+  gravity: 28,
+  reach: 6,
+  step: 1 / 120,
 };
 
 const START_INVENTORY = {
-  [LOAM]: 32, [STONE]: 24, [MOSS]: 12, [DEEPSTONE]: 8, [LUMEN]: 2,
+  [LOAM]: 20,
+  [STONE]: 24,
+  [BARK]: 10,
+  [MOSS]: 10,
+  [LUMEN]: 3,
 };
 
 export function createPlayer(world, spawn) {
@@ -35,6 +40,9 @@ export function createPlayer(world, spawn) {
     selected: 0,
     inventory: { ...START_INVENTORY },
     walking: false,
+    walkTime: 0,
+    coyote: 0,
+    jumpHeld: false,
   };
 
   function eyePosition(target) {
@@ -62,14 +70,13 @@ export function createPlayer(world, spawn) {
   function look(dx, dy, sensitivity) {
     state.yaw -= dx * sensitivity;
     state.pitch -= dy * sensitivity;
-    const limit = Math.PI / 2 - 0.02;
+    const limit = Math.PI / 2 - 0.015;
     state.pitch = Math.max(-limit, Math.min(limit, state.pitch));
-    // keep yaw bounded so it never drifts into precision trouble over a long session
     if (state.yaw > Math.PI) state.yaw -= Math.PI * 2;
     if (state.yaw < -Math.PI) state.yaw += Math.PI * 2;
   }
 
-  /** Does a would-be placed block overlap the body? Then it may not be placed. */
+  /** Would a block at this cell overlap the body? Used to refuse impossible placements. */
   function intersectsCell(x, y, z) {
     const r = PLAYER.radius;
     return x + 1 > pos.x - r && x < pos.x + r
@@ -121,49 +128,62 @@ export function createPlayer(world, spawn) {
       wishX = (wishX / length) * speed;
       wishZ = (wishZ / length) * speed;
     }
-    // Snappy on the ground, floaty in the air, like any good block sandbox.
-    vel.x = wishX;
-    vel.z = wishZ;
-    state.walking = (forward !== 0 || strafe !== 0) && state.onGround;
 
-    if (move.jump && state.onGround) {
+    // Ground movement is snappy; air control is deliberately weak.
+    const control = state.onGround ? 18 : 5.5;
+    const blend = Math.min(1, control * dt);
+    vel.x += (wishX - vel.x) * blend;
+    vel.z += (wishZ - vel.z) * blend;
+
+    const wantsJump = !!move.jump;
+    if (wantsJump && !state.jumpHeld && (state.onGround || state.coyote > 0)) {
       vel.y = PLAYER.jump;
       state.onGround = false;
+      state.coyote = 0;
     }
+    state.jumpHeld = wantsJump;
 
-    const steps = Math.max(1, Math.ceil(dt * 120));
+    const steps = Math.max(1, Math.min(10, Math.ceil(dt / PLAYER.step)));
     const h = dt / steps;
+
     for (let step = 0; step < steps; step += 1) {
       const nx = pos.x + vel.x * h;
-      pos.x = nx;
-      if (collides(pos.x, pos.y, pos.z)) {
-        pos.x = nx - vel.x * h;
+      if (!collides(nx, pos.y, pos.z)) {
+        pos.x = nx;
+      } else {
         vel.x = 0;
       }
 
       const nz = pos.z + vel.z * h;
-      pos.z = nz;
-      if (collides(pos.x, pos.y, pos.z)) {
-        pos.z = nz - vel.z * h;
+      if (!collides(pos.x, pos.y, nz)) {
+        pos.z = nz;
+      } else {
         vel.z = 0;
       }
 
-      vel.y = Math.max(-42, vel.y - PLAYER.gravity * h);
+      vel.y = Math.max(-44, vel.y - PLAYER.gravity * h);
       const ny = pos.y + vel.y * h;
-      state.onGround = false;
-      pos.y = ny;
-      if (collides(pos.x, pos.y, pos.z)) {
-        pos.y = ny - vel.y * h;
+      if (!collides(pos.x, ny, pos.z)) {
+        pos.y = ny;
+        state.onGround = false;
+      } else {
         if (vel.y < 0) state.onGround = true;
         vel.y = 0;
       }
+
+      state.coyote = state.onGround ? 0.11 : Math.max(0, state.coyote - h);
     }
 
-    // A block placed or crumbled around the body: nudge free rather than stay embedded.
+    const moving = (forward !== 0 || strafe !== 0) && state.onGround;
+    state.walking = moving;
+    if (moving) state.walkTime += dt * (move.sprint ? 11 : 8.5);
+    else state.walkTime += dt * 2;
+
+    // A block placed or crumbled around the body: nudge free instead of staying embedded.
     if (collides(pos.x, pos.y, pos.z)) pos.y += 1;
   }
 
-  /** Put the body back on top of whatever is left at spawn. False if there is nothing left. */
+  /** Put the body back on top of whatever is left at the shrine. False if nothing is left. */
   function respawn() {
     const x = world.spawn.x;
     const z = world.spawn.z;
@@ -172,11 +192,15 @@ export function createPlayer(world, spawn) {
     pos.set(x, surface + 1.02, z);
     vel.set(0, 0, 0);
     state.onGround = false;
+    state.coyote = 0;
     return true;
   }
 
   function applyCamera(camera) {
-    camera.position.set(pos.x, pos.y + PLAYER.eye, pos.z);
+    const bob = state.walking
+      ? Math.sin(state.walkTime) * 0.028
+      : 0;
+    camera.position.set(pos.x, pos.y + PLAYER.eye + bob, pos.z);
     camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
   }
 

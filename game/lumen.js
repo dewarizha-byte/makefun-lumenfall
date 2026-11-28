@@ -1,13 +1,13 @@
 // The dark, and the light that holds it back.
 //
-// Every 0.35 seconds this module floods a light field out from every lumen crystal (a six-way
-// breadth-first walk, one level per step), then walks the island to age the darkness: blocks with
-// light are alive and reset their timer, blocks without it fade and finally crumble away. Crystals
-// the island grew burn down over minutes; crystals the player plants never do. That is the whole
-// pressure of LUMENFALL: the island only stays if somebody keeps feeding it light.
+// Every third of a second this module floods a light field out from every lumen crystal — a
+// six-way breadth-first walk where air costs one level per step and solid rock costs three. Then
+// it walks the island to age the darkness: lit blocks are alive and reset their timer, unlit blocks
+// crack in visible stages and finally crumble into the void.
 //
-// The renderer is told only about chunks whose light or crack stage actually changed, so a quiet
-// tick costs a light pass and nothing else.
+// Crystals the island grew burn down as the island ages. Crystals the player plants burn at full
+// strength forever. That is the whole pressure of LUMENFALL: the island only stays if somebody
+// keeps feeding it light.
 
 import {
   AIR, LUMEN, MAX_LIGHT, LIGHT_ALIVE, DARK_GRACE_LIT, DARK_GRACE_DARK,
@@ -19,20 +19,23 @@ const SY = WORLD_Y;
 const SZ = WORLD_Z;
 const PLANE = SX * SZ;
 const VOLUME = PLANE * SY;
-/** How often the light field and the crumble timers are refreshed, in seconds. */
-const TICK = 0.35;
+
+/** How often the light field and decay timers refresh, in seconds. */
+const TICK = 0.32;
 /** A natural crystal loses one light level this often. */
 const BURN_DOWN_EVERY = 30;
-/** The core must lose this share of its blocks before anyone can call it taken. */
-const CORE_LOST_TO_LOSE = 0.75;
-/** The player must be this far from spawn for the core to be lost unseen. */
-const FAR_ENOUGH = 18;
-/** Crack dust fires when a block crosses these shares of its crumble timer. */
-const CRACK_STAGES = [0.28, 0.57, 0.86];
-/** A collapse is spread over several ticks instead of freezing one frame. */
-const MAX_CRUMBLES_PER_TICK = 140;
-/** Cap the crack dust events so a mass collapse does not turn into a particle fountain. */
-const MAX_CRACKS_PER_TICK = 12;
+/** The spawn core may lose this share of its blocks before the run is lost. */
+const CORE_LOST_TO_LOSE = 0.72;
+/** The player must be this far from the shrine for the core's collapse to go unseen. */
+const FAR_ENOUGH = 16;
+/** Decay shares at which a block throws crack dust. */
+const CRACK_STAGES = [0.24, 0.5, 0.76];
+/** A cave-in is spread across ticks instead of dropping the island in one frame. */
+const MAX_CRUMBLES_PER_TICK = 110;
+/** Cap crack particles during a mass collapse. */
+const MAX_CRACKS_PER_TICK = 14;
+/** Extra, hashed seconds on an unlit block's first grace. */
+const GRACE_STAGGER = 46;
 
 export function createLumen(world) {
   const natural = new Set(world.naturalLumen);
@@ -41,17 +44,19 @@ export function createLumen(world) {
   const crumbleList = [];
   const prevLight = new Uint8Array(VOLUME);
   const changedChunks = new Set();
+
   const stats = {
     score: 0,
     living: 0,
     alive: 0,
-    vitality: 1,
+    vitality: 0,
     lumen: 0,
     planted: 0,
     lightAtPlayer: 0,
     coreRatio: 1,
     naturalPower: MAX_LIGHT,
   };
+
   let timer = TICK;
   let version = 0;
 
@@ -73,9 +78,13 @@ export function createLumen(world) {
     }
   }
 
+  function neighbourDrain(index, offset) {
+    return world.data[index + offset] === AIR ? 1 : 3;
+  }
+
   /**
    * Recompute the light field, age every dark block by `elapsed` seconds, crumble the ones whose
-   * grace ran out, refresh the score, and redraw the chunks that changed.
+   * grace ran out, refresh the score, and ask the renderer for the chunks that changed.
    */
   function recompute(elapsed, playerPos) {
     const { light, data, litEver, darkTimer, crumbleT } = world;
@@ -85,23 +94,28 @@ export function createLumen(world) {
     light.fill(0);
     changedChunks.clear();
     world.lumenCells.length = 0;
+
     for (const index of natural) {
       if (data[index] !== LUMEN) natural.delete(index);
     }
 
-    // Sources: a player's lumen always burns at full strength, a grown one dims with the island.
+    // Sources: planted lumen always burn at full strength; grown ones dim with the island.
+    let lumenCount = 0;
+    let plantedCount = 0;
     for (let index = 0; index < VOLUME; index += 1) {
       if (data[index] !== LUMEN) continue;
+      lumenCount += 1;
+      const grown = natural.has(index);
+      if (!grown) plantedCount += 1;
       world.lumenCells.push(index);
-      const level = natural.has(index) ? power : MAX_LIGHT;
+      const level = grown ? power : MAX_LIGHT;
       if (level > light[index]) {
         light[index] = level;
         buckets[level].push(index);
       }
     }
 
-    // Six-way flood. Air carries light one level per step; solid rock drinks twice as much, so a
-    // crystal lights its cave and the few blocks of wall around it, never the whole island.
+    // Six-way flood, from brightest to darkest.
     for (let level = MAX_LIGHT; level > 0; level -= 1) {
       const bucket = buckets[level];
       for (let b = 0; b < bucket.length; b += 1) {
@@ -110,43 +124,48 @@ export function createLumen(world) {
         const x = index % SX;
         const z = Math.floor(index / SX) % SZ;
         const y = Math.floor(index / PLANE);
-        if (x > 0) relax(index - 1, level - (data[index - 1] === AIR ? 1 : 2));
-        if (x < SX - 1) relax(index + 1, level - (data[index + 1] === AIR ? 1 : 2));
-        if (z > 0) relax(index - SX, level - (data[index - SX] === AIR ? 1 : 2));
-        if (z < SZ - 1) relax(index + SX, level - (data[index + SX] === AIR ? 1 : 2));
-        if (y > 0) relax(index - PLANE, level - (data[index - PLANE] === AIR ? 1 : 2));
-        if (y < SY - 1) relax(index + PLANE, level - (data[index + PLANE] === AIR ? 1 : 2));
+        if (x > 0) relax(index - 1, level - neighbourDrain(index, -1));
+        if (x < SX - 1) relax(index + 1, level - neighbourDrain(index, 1));
+        if (z > 0) relax(index - SX, level - neighbourDrain(index, -SX));
+        if (z < SZ - 1) relax(index + SX, level - neighbourDrain(index, SX));
+        if (y > 0) relax(index - PLANE, level - neighbourDrain(index, -PLANE));
+        if (y < SY - 1) relax(index + PLANE, level - neighbourDrain(index, PLANE));
       }
       bucket.length = 0;
     }
 
-    // Age the darkness, count the living and collect everything that has finished fading.
+    // Age the darkness, count the living, and collect everything that has finished fading.
     crumbleList.length = 0;
     let living = 0;
     let alive = 0;
-    let lumenCount = 0;
-    let crackEvents = 0;
+    let cracks = 0;
     for (let index = 0; index < VOLUME; index += 1) {
       const id = data[index];
       if (id === AIR) continue;
       alive += 1;
-      if (id === LUMEN) lumenCount += 1;
-      if (light[index] !== prevLight[index]) changedChunks.add(chunkOf(index));
+
       const level = light[index];
+      if (level !== prevLight[index]) changedChunks.add(chunkOf(index));
+
       if (level >= LIGHT_ALIVE) {
         living += 1;
         litEver[index] = 1;
         darkTimer[index] = 0;
-        crumbleT[index] = 0;
+        if (crumbleT[index] !== 0) {
+          crumbleT[index] = 0;
+          changedChunks.add(chunkOf(index));
+        }
         continue;
       }
-      // Never-lit rock gets a long, staggered grace: the island erodes in a slow ragged line
-      // instead of vanishing all at once. Rock that has lost its light goes quickly.
+
+      // Never-lit rock gets a long, hashed grace so the island erodes raggedly. Rock that has
+      // lost its light goes quickly — that is the cost of letting a crystal die.
       const grace = litEver[index]
         ? DARK_GRACE_LIT
-        : DARK_GRACE_DARK + ((index * 2654435761) % 45);
+        : DARK_GRACE_DARK + ((index * 2654435761) % GRACE_STAGGER);
       const age = darkTimer[index] + elapsed;
       darkTimer[index] = age;
+
       if (age >= grace) {
         if (crumbleT[index] !== 255) {
           crumbleT[index] = 255;
@@ -157,10 +176,10 @@ export function createLumen(world) {
       }
 
       const before = crumbleT[index];
-      const next = Math.min(255, Math.floor((age / grace) * 255));
+      const next = Math.min(254, Math.floor((age / grace) * 255));
       if (next !== before) {
         crumbleT[index] = next;
-        // The renderer only needs to hear about visible stage edges, not every timer step.
+        // The renderer only hears about visible stage edges, not every timer step.
         if ((next >> 5) !== (before >> 5)) changedChunks.add(chunkOf(index));
       }
       const beforeShare = before / 255;
@@ -173,36 +192,32 @@ export function createLumen(world) {
         const x = index % SX;
         const z = Math.floor(index / SX) % SZ;
         const y = Math.floor(index / PLANE);
-        if (crackEvents < MAX_CRACKS_PER_TICK && typeof world.onCrack === 'function') {
-          crackEvents += 1;
+        if (cracks < MAX_CRACKS_PER_TICK && typeof world.onCrack === 'function') {
+          cracks += 1;
           world.onCrack(x, y, z, id);
         }
       }
     }
 
-    // Crumble only a slice at a time. The rest keep their full timer and are picked up next tick,
-    // so a cave-in spreads through the island instead of dropping 200 blocks in one frame.
+    // Crumble only a slice at a time; the rest keep their timer for the next tick.
     let crumbled = 0;
     for (let c = 0; c < crumbleList.length && crumbled < MAX_CRUMBLES_PER_TICK; c += 1) {
       const index = crumbleList[c];
       const id = data[index];
       if (id === AIR) continue;
-      // A lumen's own cell is always lit: only a burnt-out natural crystal may crumble.
-      if (id === LUMEN && !(natural.has(index) && power <= 0)) continue;
+      // A crystal's own cell is always lit, so only a burnt-out grown crystal can fall.
+      if (id === LUMEN && natural.has(index) && power > 0) continue;
       const x = index % SX;
       const z = Math.floor(index / SX) % SZ;
       const y = Math.floor(index / PLANE);
       natural.delete(index);
-      changedChunks.add(chunkOf(index));
       world.setBlock(x, y, z, AIR);
-      crumbleT[index] = 0;
-      darkTimer[index] = 0;
       if (id === LUMEN) lumenCount -= 1;
       crumbled += 1;
       if (typeof world.onCrumble === 'function') world.onCrumble(x, y, z, id);
     }
 
-    // The light that actually reaches the player, for the HUD radius meter.
+    // Light actually reaching the player's head, for the HUD meter.
     let playerLight = 0;
     if (playerPos) {
       const px = Math.floor(playerPos.x);
@@ -220,10 +235,10 @@ export function createLumen(world) {
 
     stats.living = living;
     stats.alive = alive;
-    stats.vitality = world.totalBlocks > 0 ? Math.min(1, alive / world.totalBlocks) : 1;
+    stats.vitality = world.totalBlocks > 0 ? Math.min(1, living / world.totalBlocks) : 0;
     stats.lumen = lumenCount;
-    stats.planted = Math.max(0, lumenCount - natural.size);
-    stats.score = living + lumenCount;
+    stats.planted = plantedCount;
+    stats.score = living + plantedCount * 40;
     stats.lightAtPlayer = playerLight;
     stats.naturalPower = power;
     stats.coreRatio = world.coreTotal > 0 ? world.core.size / world.coreTotal : 1;

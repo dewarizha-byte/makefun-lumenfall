@@ -1,11 +1,12 @@
-// Dust, shards and sparks: one pooled THREE.Points cloud for everything that falls off a block.
-// Crytals throw bright chips, stone throws dim grit, and the crumble of a block is a small burst at
-// its centre. Pools exist so a busy collapse allocates nothing; dead motes are parked far below the
-// island until they are reused.
+// Dust, chips and crystals.
+//
+// One pooled THREE.Points cloud for everything that falls off a block: mining bursts, crack dust
+// and the final collapse. Dead motes are parked far below the island until they are reused, so a
+// busy cave-in never allocates anything new.
 
 const THREE = window.THREE;
 
-const MAX_PARTICLES = 900;
+const MAX_PARTICLES = 1100;
 
 function makeSparkTexture() {
   const canvas = document.createElement('canvas');
@@ -14,11 +15,13 @@ function makeSparkTexture() {
   const ctx = canvas.getContext('2d');
   const gradient = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
   gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  gradient.addColorStop(0.35, 'rgba(255, 255, 255, 0.55)');
+  gradient.addColorStop(0.32, 'rgba(255, 255, 255, 0.6)');
   gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 32, 32);
-  return new THREE.CanvasTexture(canvas);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
 }
 
 export function createParticles(scene) {
@@ -35,10 +38,9 @@ export function createParticles(scene) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 200);
 
   const material = new THREE.PointsMaterial({
-    size: 0.19,
+    size: 0.17,
     map: makeSparkTexture(),
     vertexColors: true,
     transparent: true,
@@ -50,7 +52,7 @@ export function createParticles(scene) {
 
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
-  points.renderOrder = 3;
+  points.renderOrder = 4;
   scene.add(points);
 
   const tint = new THREE.Color();
@@ -77,15 +79,21 @@ export function createParticles(scene) {
   }
 
   function burst(x, y, z, color, count, power) {
-    const amount = count || 7;
-    const strength = power || 1.4;
+    const amount = count || 8;
+    const strength = power || 1.5;
     for (let i = 0; i < amount; i += 1) {
-      spawn(x, y, z, color, strength * (0.5 + Math.random()), 0.55, 0.5 + Math.random() * 0.7, 0.35);
+      spawn(
+        x, y, z, color,
+        strength * (0.5 + Math.random()),
+        0.5,
+        0.45 + Math.random() * 0.6,
+        0.38,
+      );
     }
   }
 
   function crack(x, y, z, color) {
-    spawn(x, y, z, color, 0.45, 0.7, 0.45 + Math.random() * 0.35, 0.15);
+    spawn(x, y, z, color, 0.5, 0.65, 0.5 + Math.random() * 0.3, 0.16);
   }
 
   function update(dt) {
