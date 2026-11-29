@@ -117,13 +117,14 @@ export function createHud() {
   }
 
   // ============= DARK STATUS PANEL =============
-  function renderDarkStatus(darkState, countdown, edgeLoss) {
-    darkState.textContent = `THE DARK · ${darkState}`;
+  function renderDarkStatus(state, countdown, edgeLoss) {
+    if (!darkState) return;
+    darkState.textContent = `THE DARK · ${state}`;
     // Update state class for color/animation
     darkStatusEl.classList.remove('warning', 'surging');
-    if (darkState === 'HUNGRY') {
+    if (state === 'HUNGRY') {
       darkStatusEl.classList.add('warning');
-    } else if (darkState === 'SURGING') {
+    } else if (state === 'SURGING') {
       darkStatusEl.classList.add('surging');
     }
     darkCountdown.textContent = `EATS 3 BLOCKS IN ${countdown}`;
@@ -304,10 +305,10 @@ export function createHud() {
     renderGoalChecklist(plantedLumen, bridgeLength, farIslandReached);
 
     // Render dark status panel
-    const darkState = data.darkState || 'CREEPING';
+    const stateLabel = data.darkState || 'CREEPING';
     const countdown = data.countdown || '0:04';
     const edgeLoss = data.edgeLoss || 0;
-    renderDarkStatus(darkState, countdown, edgeLoss);
+    renderDarkStatus(stateLabel, countdown, edgeLoss);
 
     // Add event callouts if present
     if (data.eventCallouts) {
