@@ -824,6 +824,23 @@ function buildCoverScene() {
     }
   }
   const y0 = Math.max(12, ground);
+  // (a) Dark visibly eating blocks at the island edge - crumbling at the perimeter.
+  // A wedge of crumbling blocks at the island edge toward the bridge direction.
+  for (let i = 0; i < 20; i += 1) {
+    const a = (i / 20) * TAU;
+    const r = 6 + Math.random() * 4; // near the pad's edge
+    const ex = Math.cos(a) * r | 0;
+    const ez = Math.sin(a) * r | 0;
+    const exr = ox + ex;
+    const ezr = oz + ez;
+    if (!inBounds(exr, 1, ezr)) continue;
+    const idx = blockIndex(exr, 1, ezr);
+    if (world.data[idx] !== AIR) {
+      world.crumbleT[idx] = Math.max(world.crumbleT[idx] || 0, 128 + Math.random() * 127);
+      world.light[idx] = Math.max(world.light[idx] - 2, 0);
+      particles.crack(exr + 0.5, 1 + 0.5, ezr + 0.5, 0x1a2a3a);
+    }
+  }
   for (let dz = -4; dz <= 4; dz += 1) {
     for (let dx = -4; dx <= 4; dx += 1) {
       const x = ox + dx;
@@ -855,7 +872,8 @@ function buildCoverScene() {
 
   // 4. The bridge: a grown deck of soil carried on a thin stone spine, with lumen burning in
   // the deck itself. It must read as the player's path across the void, not as random rubble.
-  const BRIDGE_END = 16;
+  // The bridge extends toward the far island, a luminous path through the void.
+  const BRIDGE_END = 22;
   const LAMPS = [6, 10, 13];
   for (let r = 4; r <= BRIDGE_END; r += 1) {
     const half = r <= 11 ? 1 : r <= 14 ? 0 : 0;
@@ -871,10 +889,22 @@ function buildCoverScene() {
       if (inBounds(x, y0 - 3, z) && r % 4 === 0) set(x, y0 - 3, z, STONE);
     }
     // Low rail posts make the bridge silhouette readable from the camera.
-    if (r % 3 === 0 && r < 14) {
+    if (r % 3 === 0 && r < 17) {
       for (const side of [-2, 2]) {
         const [x, z] = at(r, side);
         set(x, y0 + 1, z, MOSS);
+      }
+    }
+  }
+  // Extended lumen bridge toward the far island: every other bridge cell gets a glow block.
+  for (let r = BRIDGE_END - 1; r <= FAR; r += 1) {
+    for (let side = -1; side <= 1; side += 1) {
+      const [x, z] = at(r, side);
+      if (r % 2 === 0) {
+        clear(x, y0 + 1, z);
+        clear(x, y0 + 2, z);
+        set(x, y0, z, LUMEN);
+        ring.push([x, y0, z]);
       }
     }
   }
@@ -904,7 +934,7 @@ function buildCoverScene() {
 
   // 5. The far island: a small mound of rock adrift beyond the bridge's reach and a little
   // lower than the pad, crowned with a broken ruin and a cave door lit from inside. The reason
-  // to cross — and the only thing out there in the dark.
+  // to cross — and the only thing out there in the dark. Lumen glows throughout.
   const FAR = 21;
   const farY = y0 - 3;
   for (let along = -6; along <= 6; along += 1) {
@@ -916,7 +946,9 @@ function buildCoverScene() {
       const bottom = farY - 3 - Math.round((1 - d / 5.4) * 4);
       for (let y = bottom; y <= crown; y += 1) {
         let id = STONE;
-        if (y === crown) id = (along + side) % 3 === 0 ? LOAM : MOSS;
+        // Glow landmark: lumen throughout the crown makes the far island visible from afar.
+        if (y >= farY) id = LUMEN;
+        else if (y === crown - 1) id = LOAM;
         else if (y > crown - 3) id = LOAM;
         else if (y < farY - 2) id = DEEPSTONE;
         set(x, y, z, id);
@@ -924,6 +956,15 @@ function buildCoverScene() {
       for (let y = crown + 1; y < crown + 10; y += 1) clear(x, y, z);
     }
   }
+  // Additional glow: a ring of lumen around the far island's crown for a visible landmark.
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * TAU;
+    const r = 2; // close to crown
+    const x = Math.round(tx + Math.cos(a) * r);
+    const z = Math.round(tz + Math.sin(a) * r);
+    if (inBounds(x, farY, z)) set(x, farY, z, LUMEN);
+  }
+
 
   const farTop = (along, side) => {
     const [x, z] = at(FAR + along, side);
