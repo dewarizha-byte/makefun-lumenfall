@@ -44,6 +44,16 @@ export function createHud() {
   const seedValue = $('seed-value');
   const lanternTierEl = $('lantern-tier');
   const explorationChipEl = $('exploration-chip');
+  const goalChecklistEl = $('goal-checklist');
+  const goalItem1 = $('goal-item-1');
+  const goalItem2 = $('goal-item-2');
+  const goalItem3 = $('goal-item-3');
+  const darkStatusEl = $('dark-status');
+  const darkState = $('dark-state');
+  const darkCountdown = $('dark-countdown');
+  const darkProgressValue = $('dark-progress-value');
+  const surgeTimerEl = $('surge-timer');
+  const surgeValue = $('surge-value');
 
   let slots = [];
   let lastScore = -1;
@@ -61,11 +71,12 @@ export function createHud() {
   let lastWave = -1;
   let lastGrown = -1;
   let toastTimer = 0;
+  let lastEdgeLoss = -1;
 
   // Lantern tier and exploration hook UI elements
   function renderLanternTier() {
     if (!lanternTierEl) return;
-    lanternTierEl.textContent = 'LANTERN II - +25% LIGHT RADIUS'
+    lanternTierEl.textContent = 'LANTERN II - +25% LIGHT RADIUS';
     lanternTierEl.classList.add('active');
   }
 
@@ -75,11 +86,77 @@ export function createHud() {
     explorationChipEl.classList.add('active');
   }
 
+  // ============= GOAL CHECKLIST =============
+  function renderGoalChecklist(plantedLumen, bridgeLength, farIslandReached) {
+    // Goal 1: Plant 5 lumen
+    const goal1 = goalItem1;
+    goal1.innerHTML = `
+      <span>Plant 5 lumen</span>
+      <span class="progress">${plantedLumen}/5</span>
+      <span class="checkmark" id="checkmark-1">✓</span>
+    `;
+    goal1.classList.toggle('done', plantedLumen >= 5);
+
+    // Goal 2: Grow the bridge
+    const goal2 = goalItem2;
+    goal2.innerHTML = `
+      <span>Grow the bridge</span>
+      <span class="progress">${Math.round(bridgeLength)}/20 m</span>
+      <span class="checkmark" id="checkmark-2">✓</span>
+    `;
+    goal2.classList.toggle('done', farIslandReached);
+
+    // Goal 3: Reach the far island
+    const goal3 = goalItem3;
+    goal3.innerHTML = `
+      <span>Reach the far island</span>
+      <span class="progress">${farIslandReached ? '1/1' : '0/1'}</span>
+      <span class="checkmark" id="checkmark-3">✓</span>
+    `;
+    goal3.classList.toggle('done', farIslandReached);
+  }
+
+  // ============= DARK STATUS PANEL =============
+  function renderDarkStatus(darkState, countdown, edgeLoss) {
+    darkState.textContent = `THE DARK · ${darkState}`;
+    // Update state class for color/animation
+    darkStatusEl.classList.remove('warning', 'surging');
+    if (darkState === 'HUNGRY') {
+      darkStatusEl.classList.add('warning');
+    } else if (darkState === 'SURGING') {
+      darkStatusEl.classList.add('surging');
+    }
+    darkCountdown.textContent = `EATS 3 BLOCKS IN ${countdown}`;
+    darkProgressValue.textContent = `${edgeLoss}%`;
+  }
+
+  // ============= EVENT CALLOUTS =============
+  function addEventCallout(message, tone) {
+    const el = document.createElement('div');
+    el.className = `popup ${tone || 'lit'}`;
+    el.textContent = message;
+    el.style.setProperty('--x', `${Math.round((Math.random() - 0.5) * 130)}px`);
+    el.style.setProperty('--y', `${Math.round((Math.random() - 0.5) * 56)}px`);
+    popupsEl.append(el);
+    if (document.body.classList.contains('shot-mode')) return;
+    window.setTimeout(() => el.remove(), 2000);
+  }
+
+  // ============= SURGE TIMER =============
+  function updateSurgeTimer(seconds) {
+    const label = clock(seconds);
+    surgeValue.textContent = label;
+    surgeTimerEl.classList.toggle('low', seconds <= 10);
+  }
+
   function buildHotbar(inventory, selected) {
     hotbarEl.textContent = '';
     slots = [];
+    // Only render slots with items > 0 at start
     HOTBAR.forEach((id, index) => {
       const block = BLOCKS[id];
+      const amount = inventory[id] || 0;
+      if (amount === 0) return; // skip empty slots at start
       const slot = document.createElement('div');
       slot.className = 'slot';
 
@@ -93,7 +170,7 @@ export function createHud() {
 
       const count = document.createElement('span');
       count.className = 'slot-count';
-      count.textContent = String(inventory[id] || 0);
+      count.textContent = String(amount);
 
       const name = document.createElement('span');
       name.className = 'slot-name';
@@ -103,6 +180,7 @@ export function createHud() {
       hotbarEl.append(slot);
       slots.push({ root: slot, count });
     });
+    // Show all slots (including empty ones) after first inventory update
     lastCounts = HOTBAR.map((id) => inventory[id] || 0);
     lastSelected = -1;
     updateSelection(selected);
@@ -218,6 +296,29 @@ export function createHud() {
       }
     });
     updateSelection(data.selected);
+
+    // Render goal checklist
+    const plantedLumen = data.planted || 0;
+    const bridgeLength = data.bridgeLength || 0;
+    const farIslandReached = data.farIslandReached || false;
+    renderGoalChecklist(plantedLumen, bridgeLength, farIslandReached);
+
+    // Render dark status panel
+    const darkState = data.darkState || 'CREEPING';
+    const countdown = data.countdown || '0:04';
+    const edgeLoss = data.edgeLoss || 0;
+    renderDarkStatus(darkState, countdown, edgeLoss);
+
+    // Add event callouts if present
+    if (data.eventCallouts) {
+      data.eventCallouts.forEach(callout => {
+        addEventCallout(callout.message, callout.tone);
+      });
+    }
+
+    // Update surge timer
+    const surgeSeconds = data.surgeSeconds || 42;
+    updateSurgeTimer(surgeSeconds);
   }
 
   function toast(message) {
@@ -227,8 +328,7 @@ export function createHud() {
     toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 2200);
   }
 
-  /**
-   * A floating score line. On a staged screenshot the element must stay put, so the timeout is
+  /** A floating score line. On a staged screenshot the element must stay put, so the timeout is
    * skipped while the page is in shot mode.
    */
   function popup(message, tone) {

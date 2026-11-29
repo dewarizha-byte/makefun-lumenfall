@@ -270,6 +270,10 @@ export function createWorld(seed) {
     built: false,
     mining: { index: -1, progress: 0 },
     spawn: { x: SX / 2 + 4.4, y: 30, z: SZ / 2 + 4.4, yaw: Math.PI / 4, pitch: -0.16 },
+    // Chain-light twist: tracks which blocks are in a lumen light chain
+    lightChains: new Map(), // index -> chainId mapping
+    chainLightRadius: 1, // how many blocks a lumen chain extends
+    edgeLoss: 0, // percentage of island edge lost to darkness
     onLightChanged: null,
     onCrack: null,
     onCrumble: null,
@@ -866,10 +870,143 @@ export function createWorld(seed) {
         if (chunk.dirty) rebuildChunk(chunk);
       }
     }
+    computeLightChains();
     syncGlows();
     buildIslandGlow();
+    renderLightRadiusGlow();
     if (typeof world.onMeshesReady === 'function') world.onMeshesReady();
   };
+
+  /**
+   * Compute which lumen blocks form light chains and update edge loss.
+   * A chain is formed when lumen blocks are adjacent (6-connected).
+   * The chain extends the light radius and protects blocks from decay.
+   */
+  function computeLightChains() {
+    // Reset chain tracking
+    world.lightChains.clear();
+    let totalChainBlocks = 0;
+    let protectedBlocks = 0;
+
+    // Find all lumen cells and build chains using flood fill
+    const visited = new Set();
+    let chainId = 0;
+
+    for (let i = 0; i < world.lumenCells.length; i += 1) {
+      const index = world.lumenCells[i];
+      if (visited.has(index)) continue;
+
+      // Start a new chain
+      chainId += 1;
+      const chainBlocks = [];
+      const queue = [index];
+      visited.add(index);
+
+      while (queue.length > 0) {
+        const current = queue.shift();
+        world.lightChains.set(current, chainId);
+        chainBlocks.push(current);
+        totalChainBlocks += 1;
+
+        // Check 6 neighbors for adjacent lumen
+        const x = current % SX;
+        const z = Math.floor(current / SX) % SZ;
+        const y = Math.floor(current / (SX * SZ));
+
+        const neighbors = [
+          { x: x + 1, y, z, index: (y * SZ + z) * SX + (x + 1) },
+          { x: x - 1, y, z, index: (y * SZ + z) * SX + (x - 1) },
+          { x, y: y + 1, z, index: ((y + 1) * SZ + z) * SX + x },
+          { x, y: y - 1, z, index: ((y - 1) * SZ + z) * SX + x },
+          { x, y, z: z + 1, index: (y * SZ + (z + 1)) * SX + x },
+          { x, y, z: z - 1, index: (y * SZ + (z - 1)) * SX + x },
+        ];
+
+        for (const neighbor of neighbors) {
+          const nIndex = neighbor.index;
+          if (nIndex >= 0 && nIndex < VOLUME && world.data[nIndex] === LUMEN && !visited.has(nIndex)) {
+            visited.add(nIndex);
+            queue.push(nIndex);
+          }
+        }
+      }
+
+      // Count protected blocks within this chain's radius
+      for (const blockIdx of chainBlocks) {
+        const bx = blockIdx % SX;
+        const bz = Math.floor(blockIdx / SX) % SZ;
+        const by = Math.floor(blockIdx / (SX * SZ));
+
+        // Check all blocks within chainLightRadius of any chain block
+        for (let dx = -world.chainLightRadius; dx <= world.chainLightRadius; dx += 1) {
+          for (let dy = -world.chainLightRadius; dy <= world.chainLightRadius; dy += 1) {
+            for (let dz = -world.chainLightRadius; dz <= world.chainLightRadius; dz += 1) {
+              const nx = bx + dx;
+              const ny = by + dy;
+              const nz = bz + dz;
+              if (nx >= 0 && nx < SX && ny >= 0 && ny < SY && nz >= 0 && nz < SZ) {
+                const nIndex = (ny * SZ + nz) * SX + nx;
+                if (world.data[nIndex] !== AIR && world.light[nIndex] < LIGHT_ALIVE) {
+                  protectedBlocks += 1;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Update edge loss based on unprotected edge blocks
+    updateEdgeLoss(protectedBlocks, totalChainBlocks);
+
+    // Store chain info for HUD
+    world.chainTotalBlocks = totalChainBlocks;
+    world.chainProtectedBlocks = protectedBlocks;
+  }
+
+  /**
+   * Update the edge loss percentage based on protected vs total edge blocks.
+   */
+  function updateEdgeLoss(protectedBlocks, totalChainBlocks) {
+    // Count total blocks at the island edges (first/last row/column in each layer)
+    let totalEdgeBlocks = 0;
+    let unsafeEdgeBlocks = 0;
+
+    for (let y = 0; y < SY; y += 1) {
+      for (let z = 0; z < SZ; z += 1) {
+        for (let x = 0; x < SX; x += 1) {
+          const index = (y * SZ + z) * SX + x;
+          if (world.data[index] === AIR) continue;
+
+          // Check if this is an edge block (exposed to air on any side)
+          const isExposed = world.get(x + 1, y, z) === AIR
+            || world.get(x - 1, y, z) === AIR
+            || world.get(x, y + 1, z) === AIR
+            || world.get(x, y - 1, z) === AIR
+            || world.get(x, y, z + 1) === AIR
+            || world.get(x, y, z - 1) === AIR;
+
+          if (!isExposed) continue;
+          totalEdgeBlocks += 1;
+
+          // Check if it's protected by a light chain
+          const chainId = world.lightChains.get(index);
+          if (chainId && world.chainProtectedBlocks > 0) {
+            unsafeEdgeBlocks += 0; // protected
+          } else {
+            unsafeEdgeBlocks += 1;
+          }
+        }
+      }
+    }
+
+    // Edge loss percentage: how much of the island edge is vulnerable
+    if (totalEdgeBlocks > 0) {
+      world.edgeLoss = Math.round((unsafeEdgeBlocks / totalEdgeBlocks) * 100);
+    } else {
+      world.edgeLoss = 0;
+    }
+  }
 
   // Soft additive halos over the crystals, so light has a visible source in the dark.
   const glowSprites = [];
@@ -950,6 +1087,67 @@ export function createWorld(seed) {
         islandGlowSprites[i].visible = false;
       }
     }
+  }
+
+  // Light radius glow circles showing the chain-light twist
+  const lightRadiusSprites = [];
+
+  function renderLightRadiusGlow() {
+    // Create glow sprites for each lumen block showing its chain light radius
+    for (let i = 0; i < world.lumenCells.length; i += 1) {
+      const index = world.lumenCells[i];
+      let sprite = lightRadiusSprites[i];
+      if (!sprite) {
+        const glowRadiusTex = createLightRadiusTexture();
+        sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowRadiusTex,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          fog: true,
+        }));
+        sprite.renderOrder = 1;
+        world.glowGroup.add(sprite);
+        lightRadiusSprites[i] = sprite;
+      }
+      const x = index % SX;
+      const z = Math.floor(index / SX) % SZ;
+      const y = Math.floor(index / (SX * SZ));
+      const chainId = world.lightChains.get(index) || 0;
+      const chainSize = world.chainLightRadius * 0.3;
+      // Make the glow bigger for chain heads
+      if (chainId === 1) { // first block in a chain
+        sprite.scale.set(chainSize * 2, chainSize * 2, 1);
+        sprite.material.opacity = 0.3;
+        sprite.material.color.set(0x74ffe0);
+      } else {
+        sprite.scale.set(chainSize, chainSize, 1);
+        sprite.material.opacity = 0.15;
+        sprite.material.color.set(0x1f9d86);
+      }
+      sprite.position.set(x + 0.5, y + 0.01, z + 0.5);
+      sprite.visible = true;
+    }
+    // Hide extras
+    for (let i = world.lumenCells.length; i < lightRadiusSprites.length; i += 1) {
+      lightRadiusSprites[i].visible = false;
+    }
+  }
+
+  function createLightRadiusTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(116, 255, 224, 0.8)');
+    gradient.addColorStop(0.5, 'rgba(31, 157, 134, 0.4)');
+    gradient.addColorStop(1, 'rgba(31, 157, 134, 0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.needsUpdate = true;
+    return texture;
   }
 
   for (let cz = 0; cz < CHUNKS_Z; cz += 1) {

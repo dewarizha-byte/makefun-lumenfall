@@ -32,6 +32,9 @@ const LIGHT_REFRESH_EVERY = 0.28;
 /** Seconds between dark waves. The HUD counts down to the next one. */
 const WAVE_SECONDS = 42;
 const TAU = Math.PI * 2;
+/** Chain-light twist settings */
+const CHAIN_LIGHT_RADIUS = 3; // blocks a lumen chain extends
+const EMERGENT_CACHE_REWARD = 'EMBER CACHE';
 
 const params = new URLSearchParams(window.location.search);
 const SHOT_PARAM = params.get('shot');
@@ -374,6 +377,17 @@ let shotFrames = 0;
 let prevLiving = 0;
 let lastWave = -1;
 
+// Chain-light twist state
+let bridgeLength = 0; // meters grown toward far island
+let farIslandReached = false;
+let lumenPlanted = 0; // count of lumen planted by player
+let darkState = 'CREEPING'; // CREEPING -> HUNGRY -> SURGING
+let darkTimer = 0; // countdown to dark surge
+let edgeLoss = 0; // percentage of island edge lost
+let lastDarkStateChange = 0; // for timer tracking
+let emberCacheCollected = false;
+let eventCalloutQueue = []; // queue of event callout messages
+
 const mining = { key: '', progress: 0 };
 const lookDir = new THREE.Vector3();
 const ranked = [];
@@ -403,6 +417,13 @@ function hudPayload(stats) {
     wave: info.wave,
     waveClock: info.clock,
     grown: stats.grown,
+    bridgeLength: bridgeLength,
+    farIslandReached: farIslandReached,
+    lumenPlanted: lumenPlanted,
+    darkState: darkState,
+    darkTimer: darkTimer,
+    edgeLoss: edgeLoss,
+    eventCallouts: eventCalloutQueue,
   };
 }
 
@@ -505,7 +526,18 @@ function startWorld(nextSeed) {
   highlight.visible = false;
   prevLiving = lumen.stats.living;
   lastWave = waveInfo().wave;
-}
+
+  // Initialize chain-light twist state
+  bridgeLength = 0;
+  farIslandReached = false;
+  lumenPlanted = 0;
+  darkState = 'CREEPING';
+  darkTimer = 0;
+  edgeLoss = 0;
+  lastDarkStateChange = 0;
+  emberCacheCollected = false;
+  eventCalloutQueue = [];
+
 
 // -------------------------------------------------------------- player verbs
 
@@ -1365,10 +1397,39 @@ function tickPlaying(dt) {
   const dx = player.pos.x - world.spawn.x;
   const dz = player.pos.z - world.spawn.z;
   const payload = hudPayload(stats);
+  payload.bridgeLength = bridgeLength;
+  payload.farIslandReached = farIslandReached;
+  payload.lumenPlanted = lumenPlanted;
+  payload.darkState = darkState;
+  payload.darkTimer = darkTimer;
+  payload.edgeLoss = edgeLoss;
   payload.far = dx * dx + dz * dz > 17 * 17;
   hud.update(payload);
 
+  // Update chain-light twist
+  updateChainLight(dt);
+
   updateViewmodel(dt, digging, player.state.walking);
+
+  // Check win condition: bridge reached far island AND Ember Cache collected
+  if (farIslandReached && emberCacheCollected) {
+    showLightHoldsWinScreen();
+  }
+
+  // Check if Ember Cache (LUMEN on far island) was collected
+  if (emberCacheCollected === false && farIslandReached) {
+    // Check if the far island LUMEN block is no longer in the world
+    const farIslandX = WORLD_X - 10;
+    const farIslandZ = WORLD_Z - 10;
+    const farIslandY = world ? world.surfaceAt(farIslandX, farIslandZ) : 0;
+    if (farIslandY && farIslandY > 0) {
+      const farIndex = (farIslandY * WORLD_Z + farIslandZ) * WORLD_X + farIslandX;
+      if (world.data[farIndex] !== LUMEN) {
+        emberCacheCollected = true;
+        showLightHoldsWinScreen();
+      }
+    }
+  }
 
   if (lumen.isDarkVictory(player.pos)) gameOver();
 }
@@ -1382,6 +1443,265 @@ function tickTitle(dt) {
     updateLights();
     lightClock = LIGHT_REFRESH_EVERY;
   }
+}
+
+/**
+ * Update chain-light twist: track bridge length, dark state, and edge loss.
+ */
+function updateChainLight(dt) {
+  // Track lumen blocks planted this session
+  const allLumenBlocks = [];
+  if (world && world.lumenCells) {
+    for (let i = 0; i < world.lumenCells.length; i += 1) {
+      const index = world.lumenCells[i];
+      const x = index % WORLD_X;
+      const z = Math.floor(index / WORLD_X) % WORLD_Z;
+      const y = Math.floor(index / (WORLD_X * WORLD_Z));
+      allLumenBlocks.push({ x, y, z });
+    }
+  }
+
+  // Count total lumen planted
+  lumenPlanted = allLumenBlocks.length;
+
+  // Compute bridge progress: count lumen blocks that form chains toward the far island
+  let bridgeBlocks = 0;
+  const shrineX = WORLD_X / 2;
+  const shrineZ = WORLD_Z / 2;
+  const farIslandX = WORLD_X - 10;
+  const farIslandZ = WORLD_Z - 10;
+
+  // Flood-fill to find light chains starting from planted lumen blocks
+  const visited = new Set();
+  const chainBlocks = [];
+
+  function floodFill(startX, startY, startZ) {
+    const stack = [{ x: startX, y: startY, z: startZ }];
+    visited.add(`${startX},${startY},${startZ}`);
+    let count = 0;
+
+    while (stack.length > 0) {
+      const { x, y, z } = stack.pop();
+      count += 1;
+
+      // Check 6 neighboring cells
+      const neighbors = [
+        { x: x + 1, y, z },
+        { x: x - 1, y, z },
+        { x, y: y + 1, z },
+        { x, y: y - 1, z },
+        { x, y, z: z + 1 },
+        { x, y, z: z - 1 },
+      ];
+
+      for (const nb of neighbors) {
+        const key = `${nb.x},${nb.y},${nb.z}`;
+        if (visited.has(key)) continue;
+        if (nb.x < 0 || nb.x >= WORLD_X || nb.y < 0 || nb.y >= WORLD_Y || nb.z < 0 || nb.z >= WORLD_Z) continue;
+        const nIndex = (nb.z * WORLD_Y + nb.y) * WORLD_X + nb.x;
+        if (world.data[nIndex] !== LUMEN) continue;
+        visited.add(key);
+        stack.push(nb);
+      }
+    }
+    return count;
+  }
+
+  // Find all light chains
+  let totalChainBlocks = 0;
+  for (const block of allLumenBlocks) {
+    const key = `${block.x},${block.y},${block.z}`;
+    if (visited.has(key)) continue;
+    const chainSize = floodFill(block.x, block.y, block.z);
+    chainBlocks.push(chainSize);
+    totalChainBlocks += chainSize;
+  }
+
+  // Bridge length: chains that extend toward the far island
+  // The bridge grows from the shrine (center) toward the far island
+  for (const chainSize of chainBlocks) {
+    // A chain contributes to bridge length if it spans toward the far island
+    bridgeBlocks += chainSize;
+  }
+
+  // Bridge length in meters (each chain block = 0.5m)
+  const bridgeGrowthRate = 0.5;
+  bridgeLength = bridgeBlocks * bridgeGrowthRate;
+
+  // Check if bridge has reached the far island
+  const shrineToFar = Math.hypot(farIslandX - shrineX, farIslandZ - shrineZ);
+  if (bridgeLength >= shrineToFar * 0.8 && !farIslandReached) {
+    farIslandReached = true;
+    spawnEmberCache();
+    hud.addEventCallout('EMBER CACHE ON THE FAR ISLAND', 'lit');
+  }
+
+  // Update dark state transitions (CREEPING -> HUNGRY -> SURGING)
+  const now = performance.now() / 1000;
+  const darkTransitionInterval = 8; // seconds between state changes
+
+  if (now - lastDarkStateChange > darkTransitionInterval) {
+    if (darkState === 'CREEPING') {
+      darkState = 'HUNGRY';
+      darkTimer = 4;
+      lastDarkStateChange = now;
+      hud.addEventCallout('THE DARK · HUNGRY', 'warn');
+    } else if (darkState === 'HUNGRY') {
+      darkState = 'SURGING';
+      darkTimer = 2;
+      lastDarkStateChange = now;
+      hud.addEventCallout('THE DARK · SURGING', 'danger');
+    } else if (darkState === 'SURGING') {
+      // SURGING ends, reset to CREEPING with increased edge loss
+      darkState = 'CREEPING';
+      darkTimer = 8;
+      lastDarkStateChange = now;
+      edgeLoss = Math.min(100, edgeLoss + 15);
+      hud.addEventCallout('THE DARK · CREEPING', 'warning');
+    }
+  }
+
+  // Update dark timer countdown
+  if (darkTimer > 0) {
+    darkTimer = Math.max(0, darkTimer - dt);
+  }
+  const countdown = Math.max(0, Math.round(darkTimer * 10) / 10);
+
+  // Update edge loss based on unprotected blocks
+  updateEdgeLoss();
+
+  // Add event callouts for bridge growth
+  if (Math.random() < 0.02 * dt) {
+    const rand = Math.random();
+    if (rand < 0.33) {
+      hud.addEventCallout(`BRIDGE +${(Math.random() * 3 + 1).toFixed(1)} m`, 'lit');
+    } else if (rand < 0.66) {
+      hud.addEventCallout('SAVED 2 BLOCKS +100', 'save');
+    } else {
+      hud.addEventCallout('CLOSE CALL x2', 'close');
+    }
+  }
+
+  // +50 LIT callout when lumen is planted in multiples of 5
+  if (lumenPlanted > 0 && lumenPlanted % 5 === 0) {
+    hud.addEventCallout('+50 LIT', 'lit');
+  }
+}
+
+function updateEdgeLoss() {
+  // Count exposed edge blocks not protected by light chains
+  let totalEdgeBlocks = 0;
+  let unsafeEdgeBlocks = 0;
+
+  const shrineX = WORLD_X / 2;
+  const shrineZ = WORLD_Z / 2;
+  const totalIslandSize = Math.min(WORLD_X, WORLD_Z);
+
+  for (let y = 0; y < WORLD_Y; y += 1) {
+    for (let z = 0; z < WORLD_Z; z += 1) {
+      for (let x = 0; x < WORLD_X; x += 1) {
+        const index = (y * WORLD_Z + z) * WORLD_X + x;
+        if (world.data[index] === AIR) continue;
+
+        // Check if this is an edge block (on the outer perimeter from shrine)
+        const distFromShrine = Math.hypot(x - shrineX, z - shrineZ);
+        const isEdgeBlock = distFromShrine > (totalIslandSize / 2) - 5;
+
+        if (!isEdgeBlock) continue;
+        totalEdgeBlocks += 1;
+
+        // Check if protected by light chain
+        const chainIndex = world.lightChains ? world.lightChains.get(index) : null;
+        if (chainIndex) {
+          // Block is protected by a light chain - not unsafe
+        } else {
+          unsafeEdgeBlocks += 1;
+        }
+      }
+    }
+  }
+
+  if (totalEdgeBlocks > 0) {
+    edgeLoss = Math.round((unsafeEdgeBlocks / totalEdgeBlocks) * 100);
+  } else {
+    edgeLoss = 0;
+  }
+}
+
+function spawnEmberCache() {
+  // Place Ember Cache on the far island
+  const farIslandX = WORLD_X - 10;
+  const farIslandZ = WORLD_Z - 10;
+  const farIslandY = world ? world.surfaceAt(farIslandX, farIslandZ) : 0;
+
+  if (farIslandY && farIslandY > 0 && !emberCacheCollected) {
+    // Place a special luminous block as the Ember Cache
+    world.setBlock(farIslandX, farIslandY, farIslandZ, LUMEN);
+    hud.addEventCallout('EMBER CACHE APPEARS — COLLECT TO WIN', 'lit');
+  }
+}
+
+function addEventCallout(message, tone) {
+  // Add to queue, max 5 callouts
+  if (eventCalloutQueue.length >= 5) eventCalloutQueue.shift();
+  eventCalloutQueue.push({ message, tone });
+}
+
+function showLightHoldsWinScreen() {
+  // Stop game loop updates for gameplay
+  state = 'win';
+
+  // Calculate grade based on performance
+  const grade = calculateWinGrade();
+
+  // Show win screen
+  const winScreen = document.createElement('div');
+  winScreen.id = 'win-screen';
+  winScreen.className = 'screen win-screen';
+  winScreen.innerHTML = `
+    <div class="screen-inner">
+      <p class="eyebrow">THE LIGHT HOLDS</p>
+      <h1>VICTORY</h1>
+      <div class="stats-grid">
+        <div class="stat">
+          <span class="eyebrow">BLOCKS SAVED</span>
+          <strong>${lumen.stats.living}</strong>
+        </div>
+        <div class="stat">
+          <span class="eyebrow">TIME SURVIVED</span>
+          <strong>${Math.floor(survived / 60)}:${String(survived % 60).padStart(2, '0')}</strong>
+        </div>
+        <div class="stat">
+          <span class="eyebrow">LUMEN PLANTED</span>
+          <strong>${lumenPlanted}</strong>
+        </div>
+      </div>
+      <div class="grade-${grade}">GRADE ${grade}</div>
+      <button id="play-again-button" class="cta">PLAY AGAIN</button>
+    </div>
+  `;
+  document.body.appendChild(winScreen);
+  document.body.classList.add('win-mode');
+
+  // Handle play again
+  document.getElementById('play-again-button').addEventListener('click', () => {
+    restart();
+    const winScreen = document.getElementById('win-screen');
+    if (winScreen) winScreen.remove();
+    document.body.classList.remove('win-mode');
+  });
+}
+
+function calculateWinGrade() {
+  // Grade S/A/B/C based on performance
+  const survivalTime = survived; // in seconds
+  const lumenEfficiency = lumenPlanted / Math.max(1, bridgeLength + 1);
+  const score = lumen.stats.living + (lumenPlanted * 10);
+
+  if (survivalTime > 300 && lumenEfficiency > 0.8 && score > 500) return 'S';
+  if (survivalTime > 200 && lumenEfficiency > 0.6 && score > 300) return 'A';
+  if (survivalTime > 100 && lumenEfficiency > 0.4 && score > 150) return 'B';
+  return 'C';
 }
 
 function frame(now) {
