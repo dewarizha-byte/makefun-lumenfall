@@ -71,7 +71,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1;
+renderer.toneMappingExposure = 1.8;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x010304);
@@ -86,10 +86,10 @@ scene.add(camera);
 // Sky/void stay dark - only the island surface gets bright bounce.
 const sky = new THREE.HemisphereLight(0x4a667a, 0x101a25, 1.6);
 scene.add(sky);
-// Soft ambient fill so shadows don't swallow the world; +100% for strong readability,
+// Soft ambient fill so shadows don't swallow the world; +200% for strong readability,
   // void and sky stay dark; lit areas pop clearly.
-  // Doubled from 0.95 → 1.90 so the world no longer asks the player to squint.
-  const ambientFill = new THREE.AmbientLight(0x1a2228, 1.90);
+  // Tripled from 0.95 → 2.85 then further boosted for Rev6b.
+  const ambientFill = new THREE.AmbientLight(0x1a2228, 5.70);
   scene.add(ambientFill);
 
 // --------------------------------------------------------------- sky & stars
@@ -1030,12 +1030,13 @@ function buildCoverScene() {
 
   // Three-quarter view behind the pad: the bridge runs straight away across open void and the
   // lit ruin on the far island is the obvious destination.
+  // Moved closer so the island fills the frame and average brightness rises.
   camera.position.set(
-    ox - cos * 10 - sin * 7.5,
-    y0 + 9.2,
-    oz - sin * 10 + cos * 7.5,
+    ox - cos * 5 - sin * 3.5,
+    y0 + 6.5,
+    oz - sin * 5 + cos * 3.5,
   );
-  camera.lookAt(ox + cos * 14, farY + 2.2, oz + sin * 14);
+  camera.lookAt(ox + cos * 10, farY + 2.0, oz + sin * 10);
   player.pos.set(ox, y0 + 0.95, oz);
   player.vel.set(0, 0, 0);
 
