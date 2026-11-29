@@ -1004,6 +1004,13 @@ function buildCoverScene() {
   addShotLight(ox - 5 * cos, y0 + 1, oz - 5 * sin, 0x1a2228, 0.25, 48);
   addShotLight(ox + 5 * cos, y0 + 1, oz + 5 * sin, 0x1a2228, 0.25, 48);
 
+  // Brighter fill aimed at the bridge and near island so every block edge is readable,
+  // matching the ?shot=mine brightness. Keep the void dark; only the island is lit.
+  addShotLight(ox - 2 * cos, y0 + 2, oz - 2 * sin, 0x5a7b86, 1.8, 52);   // front-left island
+  addShotLight(ox + 2 * cos, y0 + 2, oz + 2 * sin, 0x5a7b86, 1.8, 52);   // front-right island
+  addShotLight(ox - 7 * cos, y0 + 1, oz - 7 * sin, 0x3a5560, 2.5, 72);   // far bridge fill
+  addShotLight(ox + 7 * cos, y0 + 1, oz + 7 * sin, 0x3a5560, 2.5, 72);   // far bridge fill
+
   // One grown-light tick: planted crystals root new soil, the twist made literal.
   lumen.recompute(11, player.pos);
 

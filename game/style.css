@@ -677,7 +677,7 @@ body.cover-mode .vitality-panel,
 body.cover-mode .light-panel,
 body.cover-mode .mission-clock,
 body.cover-mode .wave-chip,
-body.cover-mode .hud-bottom,
+
 body.cover-mode .popups,
 body.cover-mode #warning,
 body.cover-mode .toast {
@@ -1033,17 +1033,6 @@ body.cover-mode .exploration-chip {
   white-space: nowrap;
 }
 
-/* Hotbar visible on cover - show the named hotbar with counts */
-body.cover-mode .hud-bottom {
-  display: flex !important;
-  bottom: 24px !important;
-}
-
-body.cover-mode .slot-name {
-  color: var(--faint) !important;
-  font-size: 6px !important;
-}
-
 /* Cover banner shrunk and pinned to top edge */
 .cover-banner {
   left: 50%;
@@ -1077,7 +1066,62 @@ body.cover-mode .vitality-panel,
 body.cover-mode .light-panel,
 body.cover-mode .mission-clock,
 body.cover-mode .wave-chip,
-body.cover-mode .hud-bottom,
+
+body.cover-mode .popups,
+body.cover-mode #warning,
+body.cover-mode .toast {
+  display: none !important;
+}
+body.cover-mode .hud-top { grid-template-columns: 1fr; }
+body.cover-mode .mission-bar { top: auto; bottom: 56px; }
+body.cover-mode .mission-objective { min-width: 0; padding: 7px 20px 8px; text-align: center; }
+body.cover-mode .mission-objective .eyebrow { color: var(--glow); letter-spacing: 0.4em; text-indent: 0.4em; }
+body.cover-mode .mission-objective strong { font-size: 12px; letter-spacing: 0.2em; color: #eafff8; text-shadow: 0 0 18px rgba(116, 255, 224, 0.35); }
+
+/* Hotbar visible on cover - show the named hotbar with counts (must come AFTER the hide list above) */
+body.cover-mode .hud-bottom {
+  display: flex !important;
+  bottom: 24px !important;
+}
+
+body.cover-mode .slot-name {
+  color: var(--faint) !important;
+  font-size: 6px !important;
+}
+
+.cover-banner {
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(600px, 92vw);
+  top: 24px;
+}
+
+/* Cover banner content adjustments */
+.cover-banner .cover-headline {
+  font-size: clamp(18px, 2.2vw, 28px);
+}
+
+.cover-banner .cover-command {
+  font-size: clamp(13px, 1.6vw, 20px);
+  text-indent: 0;
+}
+
+/* Score card in cover */
+body.cover-mode .score-card {
+  min-width: 238px;
+  padding: 9px 30px 12px;
+  justify-self: center;
+}
+
+/* Hide extra HUD elements on cover */
+body.cover-mode .brand,
+body.cover-mode .planted-card,
+body.cover-mode #crosshair,
+body.cover-mode .vitality-panel,
+body.cover-mode .light-panel,
+body.cover-mode .mission-clock,
+body.cover-mode .wave-chip,
+
 body.cover-mode .popups,
 body.cover-mode #warning,
 body.cover-mode .toast {
