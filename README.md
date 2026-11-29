@@ -16,6 +16,7 @@ Open `game/index.html` in a desktop Chrome browser (pointer-lock FPS: WASD + mou
 ## HUD
 Score panel (top-left), next-dark-wave banner (its own line), World Vitality, and a material hotbar with named stacks and counts (Loam, Stone, Phosphorwood, Hardrock, Lumen...). Lantern tiers brighten your reach.
 
-[![Built on make.fun](https://img.shields.io/badge/built%20on-make.fun-black)](https://make.fun/bounty/make-minecraft-01)
+[![rank](https://make.fun/badge/make-minecraft-01/dewarizha-byte/makefun-lumenfall/rank.svg)](https://make.fun/bounty/make-minecraft-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=make-minecraft-01)
+[![reward](https://make.fun/badge/make-minecraft-01/dewarizha-byte/makefun-lumenfall/reward.svg)](https://make.fun/bounty/make-minecraft-01?utm_source=github&utm_medium=readme&utm_campaign=make-minecraft-01)
 
 Built for the [Make Minecraft (with a twist!)](https://make.fun/bounty/make-minecraft-01) bounty — a voxel sandbox with one rule of the genre bent, no Minecraft name, art, or assets. License: MIT.
