@@ -116,8 +116,8 @@ export function createHud() {
 
     const planted = data.planted || 0;
     const objective = planted >= 5
-      ? `BEACONS LIT — ${planted} · HOLD THE LINE`
-      : `LIGHT 5 BEACONS — ${planted}/5`;
+      ? `GROW THE ISLAND — ${planted} LUMEN PLANTED`
+      : `PLANT LUMEN TO GROW GROUND — ${planted}/5`;
     if (objective !== lastObjective) {
       objectiveText.textContent = objective;
       objectiveText.classList.toggle('done', planted >= 5);

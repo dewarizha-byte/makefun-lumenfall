@@ -667,6 +667,56 @@ body.shot-mode *::after {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 
+/* The cover sells one idea, so its HUD keeps three things only: the threat banner,
+   the score, and the objective. Everything else is hidden and lives in the mine shot. */
+
+body.cover-mode .brand,
+body.cover-mode .planted-card,
+body.cover-mode #crosshair,
+body.cover-mode .vitality-panel,
+body.cover-mode .light-panel,
+body.cover-mode .mission-clock,
+body.cover-mode .wave-chip,
+body.cover-mode .hud-bottom,
+body.cover-mode .popups,
+body.cover-mode #warning,
+body.cover-mode .toast {
+  display: none !important;
+}
+
+body.cover-mode .hud-top { grid-template-columns: 1fr; }
+
+body.cover-mode .score-card {
+  justify-self: center;
+  min-width: 238px;
+  padding: 9px 30px 12px;
+}
+
+body.cover-mode .mission-bar {
+  top: auto;
+  bottom: 56px;
+  box-shadow: 0 0 30px rgba(1, 6, 8, 0.7), inset 0 0 20px rgba(116, 255, 224, 0.04);
+}
+
+body.cover-mode .mission-objective {
+  min-width: 0;
+  padding: 7px 20px 8px;
+  text-align: center;
+}
+
+body.cover-mode .mission-objective .eyebrow {
+  color: var(--glow);
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+}
+
+body.cover-mode .mission-objective strong {
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: #eafff8;
+  text-shadow: 0 0 18px rgba(116, 255, 224, 0.35);
+}
+
 /* ------------------------------------------------------------------ screens */
 
 .screen {

@@ -145,6 +145,35 @@ function makeCrackTexture() {
   return texture;
 }
 
+/**
+ * One crystal shard: a six-sided bipyramid. Lumen never renders as a cube — it is a clutch of
+ * these spikes growing out of the rock, so even a single block reads as a mineral formation.
+ */
+function makeCrystalGeometry() {
+  const sides = 6;
+  const ring = [];
+  for (let i = 0; i < sides; i += 1) {
+    const a = (i / sides) * TAU;
+    ring.push([Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3]);
+  }
+  const apex = [0, 0.78, 0];
+  const base = [0, -0.52, 0];
+  const positions = [];
+  const push = (p) => positions.push(p[0], p[1], p[2]);
+  for (let i = 0; i < sides; i += 1) {
+    const a = ring[i];
+    const b = ring[(i + 1) % sides];
+    push(apex); push(a); push(b);
+    push(base); push(b); push(a);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  // InstancedMesh colours only multiply when the geometry carries a colour attribute.
+  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(positions.length).fill(1), 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function makeSolidMaterial(glow, map) {
   // This Three build only applies InstancedMesh colours when vertexColors is on, so the shared box
   // geometry below carries a white vertex-colour attribute for the instance colour to multiply.
@@ -173,6 +202,9 @@ export function createWorld(seed) {
   const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
   const white = new Float32Array(boxGeometry.attributes.position.count * 3).fill(1);
   boxGeometry.setAttribute('color', new THREE.BufferAttribute(white, 3));
+  const crystalGeometry = makeCrystalGeometry();
+  // How many shards make up one lumen formation.
+  const SHARDS = 3;
   const dummy = new THREE.Object3D();
   const tmpColor = new THREE.Color();
   const decayColor = new THREE.Color(0x3a0a12);
@@ -180,13 +212,17 @@ export function createWorld(seed) {
   // Six material slots per block, one per BoxGeometry face, each with its own pixel-art map.
   const materials = new Map();
   for (const block of BLOCKS) {
-    if (block.id === AIR) continue;
+    if (block.id === AIR || block.glow) continue;
     const faces = [];
     for (let face = 0; face < 6; face += 1) {
-      faces.push(makeSolidMaterial(block.glow, makeBlockTexture(block.id, face)));
+      faces.push(makeSolidMaterial(false, makeBlockTexture(block.id, face)));
     }
     materials.set(block.id, faces);
   }
+  // Lumen is unlit geometry: no texture, just the instance colour at full strength.
+  const crystalMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffffff, vertexColors: true, fog: true,
+  });
 
   const glowTexture = makeGlowTexture();
   const glowBaseMaterial = new THREE.SpriteMaterial({
@@ -598,7 +634,12 @@ export function createWorld(seed) {
       mesh.dispose();
     }
     const capacity = Math.max(needed, 20);
-    mesh = new THREE.InstancedMesh(boxGeometry, materials.get(type), capacity);
+    const glow = BLOCKS[type].glow;
+    mesh = new THREE.InstancedMesh(
+      glow ? crystalGeometry : boxGeometry,
+      glow ? crystalMaterial : materials.get(type),
+      capacity,
+    );
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     // Allocate the colour buffer now so it never has to grow mid-render.
@@ -661,7 +702,7 @@ export function createWorld(seed) {
           if (id === AIR || !exposed(x, y, z)) continue;
           visibleScratch[visible] = index;
           visible += 1;
-          counts[id] += 1;
+          counts[id] += BLOCKS[id].glow ? SHARDS : 1;
           if (decayStage(index, id) > 0.04) crackCount += 1;
         }
       }
@@ -695,6 +736,38 @@ export function createWorld(seed) {
       const block = BLOCKS[id];
       const stage = decayStage(index, id);
 
+      if (block.glow) {
+        // A formation, not a block: a tall centre spike and two smaller shards shouldering it,
+        // one of them bent out sideways like a root. They poke above the rock they grow from.
+        const power = Math.min(MAX_LIGHT, light[index]) / MAX_LIGHT;
+        tmpColor.setHex(block.color).multiplyScalar(0.34 + power * 0.42);
+        for (let shard = 0; shard < SHARDS; shard += 1) {
+          const slot = cursor[id];
+          if (slot >= mesh.instanceMatrix.count) break;
+          cursor[id] = slot + 1;
+          const h1 = hash3(x * 3 + shard * 7, y + shard, z * 5 + 11);
+          const h2 = hash3(x + shard * 13, y * 2 + 5, z + shard * 3);
+          if (shard === 0) {
+            dummy.position.set(x + 0.5, y + 0.52, z + 0.5);
+            dummy.rotation.set((h1 - 0.5) * 0.16, h1 * TAU, (h2 - 0.5) * 0.16);
+            dummy.scale.set(0.46 + h2 * 0.08, 0.58 + h1 * 0.16, 0.46 + h2 * 0.08);
+          } else if (shard === 1) {
+            dummy.position.set(x + 0.32 + h1 * 0.18, y + 0.48, z + 0.36 + h2 * 0.18);
+            dummy.rotation.set(0.28 + h1 * 0.3, h2 * TAU, 0.24 + h2 * 0.3);
+            dummy.scale.set(0.3 + h2 * 0.08, 0.38 + h1 * 0.14, 0.3 + h2 * 0.08);
+          } else {
+            // The root tendril, grown sideways out of the host rock.
+            dummy.position.set(x + 0.74, y + 0.2 + h1 * 0.16, z + 0.24 + h2 * 0.28);
+            dummy.rotation.set(0.9 + h1 * 0.4, h2 * TAU, 1.05 + h2 * 0.3);
+            dummy.scale.set(0.22, 0.32 + h1 * 0.12, 0.22);
+          }
+          dummy.updateMatrix();
+          mesh.setMatrixAt(slot, dummy.matrix);
+          mesh.setColorAt(slot, tmpColor);
+        }
+        continue;
+      }
+
       // Decay is quantised into visible steps: the block shrinks, sinks and tilts a little.
       const step = Math.floor(stage * 8) / 8;
       const shrink = 1 - step * 0.3;
@@ -707,18 +780,13 @@ export function createWorld(seed) {
       dummy.updateMatrix();
       mesh.setMatrixAt(slot, dummy.matrix);
 
-      if (block.glow) {
-        const power = Math.min(MAX_LIGHT, light[index]) / MAX_LIGHT;
-        tmpColor.setHex(block.color).multiplyScalar(0.6 + power * 0.4);
-      } else {
-        const level = Math.min(MAX_LIGHT, light[index]);
-        const lit = 0.12 + 0.88 * Math.pow(level / MAX_LIGHT, 0.72);
-        const variation = 0.88 + hash3(x, y, z) * 0.2;
-        tmpColor.setHex(block.color).multiplyScalar(lit * variation);
-        if (step > 0) {
-          tmpColor.lerp(decayColor, step * 0.55);
-          tmpColor.multiplyScalar(1 - step * 0.22);
-        }
+      const level = Math.min(MAX_LIGHT, light[index]);
+      const lit = 0.12 + 0.88 * Math.pow(level / MAX_LIGHT, 0.72);
+      const variation = 0.88 + hash3(x, y, z) * 0.2;
+      tmpColor.setHex(block.color).multiplyScalar(lit * variation);
+      if (step > 0) {
+        tmpColor.lerp(decayColor, step * 0.55);
+        tmpColor.multiplyScalar(1 - step * 0.22);
       }
       mesh.setColorAt(slot, tmpColor);
 
@@ -902,6 +970,8 @@ export function createWorld(seed) {
     for (const faces of materials.values()) {
       for (const material of faces) material.dispose();
     }
+    crystalMaterial.dispose();
+    crystalGeometry.dispose();
     for (const sprite of glowSprites) sprite.material.dispose();
     boxGeometry.dispose();
     glowTexture.dispose();

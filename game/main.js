@@ -9,7 +9,7 @@
 // still the way in.
 
 import {
-  AIR, LUMEN, STONE, LOAM, MOSS, BARK, MAX_LIGHT, HOTBAR, blockOf,
+  AIR, LUMEN, STONE, DEEPSTONE, LOAM, MOSS, BARK, MAX_LIGHT, HOTBAR, blockOf,
 } from './blocks.js';
 import {
   createWorld, WORLD_X, WORLD_Y, WORLD_Z, blockIndex,
@@ -162,6 +162,16 @@ for (let i = 0; i < LIGHT_POOL_SIZE; i += 1) {
   lightPool.push(light);
 }
 
+// Extra lights only the staged screenshots use, to lift a distant landmark out of the black.
+const shotLights = [];
+function addShotLight(x, y, z, color, intensity, distance) {
+  const light = new THREE.PointLight(color, intensity, distance, 2);
+  light.position.set(x, y, z);
+  scene.add(light);
+  shotLights.push(light);
+  return light;
+}
+
 const highlight = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1.006, 1.006, 1.006)),
   new THREE.LineBasicMaterial({ color: 0xa9ffea, transparent: true, opacity: 0.92, fog: true }),
@@ -175,56 +185,107 @@ createFog();
 
 // --------------------------------------------------------------- viewmodel
 
+function makeLanternGlow() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(238, 255, 250, 1)');
+  gradient.addColorStop(0.2, 'rgba(150, 255, 232, 0.9)');
+  gradient.addColorStop(0.55, 'rgba(60, 226, 198, 0.3)');
+  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /**
- * A first-person pickaxe: a wooden haft, a stone head and a lumen shard set in the metal. It is
- * parented to the camera and drawn over the world so it never disappears into the dark.
+ * A first-person lantern-staff: a long dark pole with a cage of stone hooks at the top and a
+ * living lumen shard burning inside it. It is parented to the camera and drawn over the world so
+ * the light in your hand never disappears into the dark.
  */
 function createViewmodel() {
   const group = new THREE.Group();
-  const haft = new THREE.MeshBasicMaterial({ color: 0x5b3f28, fog: false });
-  const grip = new THREE.MeshBasicMaterial({ color: 0x2c473f, fog: false });
-  const head = new THREE.MeshBasicMaterial({ color: 0x66757a, fog: false });
-  const edge = new THREE.MeshBasicMaterial({ color: 0x9fb8b2, fog: false });
-  const gem = new THREE.MeshBasicMaterial({ color: 0x5dffe0, fog: false });
+  const pole = new THREE.MeshBasicMaterial({ color: 0x22302e, fog: false });
+  const bronze = new THREE.MeshBasicMaterial({ color: 0x3b4b46, fog: false });
+  const wrap = new THREE.MeshBasicMaterial({ color: 0x141f1d, fog: false });
+  const crystal = new THREE.MeshBasicMaterial({ color: 0x5cf5dc, fog: false });
 
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.64, 0.055), haft);
-  handle.position.y = -0.06;
-  group.add(handle);
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.24, 0.045), pole);
+  group.add(shaft);
 
-  for (let i = 0; i < 3; i += 1) {
-    const wrap = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.032, 0.068), grip);
-    wrap.position.y = -0.24 + i * 0.052;
-    group.add(wrap);
+  // Leather bindings where the hand holds it.
+  for (let i = 0; i < 4; i += 1) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.03, 0.058), wrap);
+    band.position.y = -0.42 + i * 0.045;
+    group.add(band);
   }
 
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.075, 0.08), head);
-  bar.position.y = 0.28;
-  group.add(bar);
+  // A ground spike at the butt and a collar halfway up.
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.1, 0.024), bronze);
+  foot.position.y = -0.67;
+  group.add(foot);
+  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.035, 0.075), bronze);
+  collar.position.y = 0.34;
+  group.add(collar);
 
-  const tipLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.055, 0.075), edge);
-  tipLeft.position.set(-0.2, 0.26, 0);
-  tipLeft.rotation.z = 0.34;
-  group.add(tipLeft);
+  // The lantern: a base, four upright bars and a peaked cap around the shard.
+  const lanternBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.035, 0.2), bronze);
+  lanternBase.position.y = 0.42;
+  group.add(lanternBase);
+  for (const [bx, bz] of [[0.085, 0.085], [-0.085, 0.085], [0.085, -0.085], [-0.085, -0.085]]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.26, 0.022), bronze);
+    bar.position.set(bx, 0.56, bz);
+    group.add(bar);
+  }
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.22), bronze);
+  cap.position.y = 0.7;
+  group.add(cap);
+  const finial = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.05), bronze);
+  finial.position.y = 0.745;
+  group.add(finial);
 
-  const tipRight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.055, 0.075), edge);
-  tipRight.position.set(0.2, 0.26, 0);
-  tipRight.rotation.z = -0.34;
-  group.add(tipRight);
-
-  const shard = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.052, 0.052), gem);
-  shard.position.set(0.02, 0.2, 0.045);
+  // The shard itself: an elongated bipyramid, the same shape as the crystals in the rock.
+  const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), crystal);
+  shard.scale.set(0.85, 1.7, 0.85);
+  shard.position.y = 0.56;
   group.add(shard);
 
+  // The flame of it: an additive halo so the staff genuinely throws light in the frame.
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeLanternGlow(),
+    color: 0x63e8cf,
+    transparent: true,
+    opacity: 0.6,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+  }));
+  halo.scale.set(0.62, 0.62, 1);
+  halo.position.y = 0.56;
+  halo.renderOrder = 21;
+  halo.material.depthTest = false;
+  group.add(halo);
+
   group.traverse((child) => {
+    if (child.isSprite) {
+      child.renderOrder = 21;
+      child.material.depthTest = false;
+      child.material.depthWrite = false;
+      return;
+    }
     if (!child.isMesh) return;
     child.renderOrder = 20;
     child.material.depthTest = false;
     child.material.depthWrite = false;
   });
 
-  group.scale.setScalar(0.6);
-  group.position.set(0.43, -0.37, -0.82);
-  group.rotation.set(-0.18, -0.52, -0.58);
+  group.scale.setScalar(0.5);
+  group.position.set(0.44, -0.48, -1.02);
+  group.rotation.set(-0.1, -0.34, -0.4);
   camera.add(group);
   return group;
 }
@@ -376,6 +437,8 @@ function updateLights() {
 // ------------------------------------------------------------------- island
 
 function disposeWorld() {
+  for (const light of shotLights) scene.remove(light);
+  shotLights.length = 0;
   if (!world) return;
   scene.remove(world.group);
   world.dispose();
@@ -659,30 +722,52 @@ function glowAround(cells, count) {
 
 // ------------------------------------------------------------- cover: ?shot=start
 
+/** The numbers every staged screenshot must agree on: one run, one story. */
+const RUN = {
+  survived: WAVE_SECONDS * 3 + (WAVE_SECONDS - 4),
+  planted: 19,
+  grown: 23,
+  score: 4539,
+  vitality: 0.092,
+  core: 0.61,
+};
+
+function applyRunNumbers() {
+  survived = RUN.survived;
+  const stats = lumen.stats;
+  stats.planted = RUN.planted;
+  stats.grown = RUN.grown;
+  stats.score = RUN.score;
+  stats.vitality = RUN.vitality;
+  stats.coreRatio = RUN.core;
+  plantedTotal = RUN.planted;
+}
+
 /** Walk outward from the shrine until the island thins, then step back inside the rim. */
 function findCoverSite() {
   const cx = WORLD_X / 2;
   const cz = WORLD_Z / 2;
-  const angle = -2.02;
+  // Head out over a quiet shoulder of the island with room beyond it for the far ruin.
+  const angle = 2.356;
   let edge = 0;
-  for (let r = 8; r < 30; r += 1) {
+  for (let r = 8; r < 26; r += 1) {
     const x = Math.round(cx + Math.cos(angle) * r);
     const z = Math.round(cz + Math.sin(angle) * r);
     if (x < 3 || x > WORLD_X - 4 || z < 3 || z > WORLD_Z - 4) break;
     if (world.surfaceAt(x, z) < 8) break;
     edge = r;
   }
-  if (edge < 14) return { x: cx, z: cz, y: world.surfaceAt(cx, cz), edge: 22, angle };
-  const inset = Math.max(8, edge - 8);
+  const inset = Math.max(8, Math.min(13, edge - 9));
   const x = Math.round(cx + Math.cos(angle) * inset);
   const z = Math.round(cz + Math.sin(angle) * inset);
   return { x, z, y: world.surfaceAt(x, z), edge, angle };
 }
 
 /**
- * The cover: a lit lumen ring on a finished pad, a causeway of player-grown soil walking out
- * across a chasm into the void, half of it still held by the light and half already cracking
- * apart. This is the twist in one frame.
+ * The cover: a lit pad at the darkness edge, and a bridge of soil that planted lumen has grown
+ * out across the void toward a ruined far island with a lit cave door. The near half of the
+ * bridge is still held by the glow; the far half has cracked and lost planks. This is the twist
+ * in one frame: you do not defend a wave, you grow the world outward.
  */
 function buildCoverScene() {
   const site = findCoverSite();
@@ -695,15 +780,31 @@ function buildCoverScene() {
     if (inBounds(x, y, z)) world.setBlock(x, y, z, id);
   };
   const clear = (x, y, z) => set(x, y, z, AIR);
+  const at = (along, side) => [
+    Math.round(ox + cos * along - sin * side),
+    Math.round(oz + sin * along + cos * side),
+  ];
 
-  // 1. A chasm cut clean through the island on the outward bearing.
+  // 1. A chasm cut clean through the island on the outward bearing, big enough to hold a second
+  // island adrift in the void beyond the bridge.
   for (let z = 2; z < WORLD_Z - 2; z += 1) {
     for (let x = 2; x < WORLD_X - 2; x += 1) {
       const rx = x - ox;
       const rz = z - oz;
       const along = rx * cos + rz * sin;
       const side = -rx * sin + rz * cos;
-      if (along < 5 || Math.abs(side) > 14) continue;
+      if (along < 5 || along > 40 || Math.abs(side) > 18) continue;
+      for (let y = 1; y < WORLD_Y - 1; y += 1) clear(x, y, z);
+    }
+  }
+  // A notch behind the pad so the camera looks out over the island instead of into its hill.
+  for (let z = 2; z < WORLD_Z - 2; z += 1) {
+    for (let x = 2; x < WORLD_X - 2; x += 1) {
+      const rx = x - ox;
+      const rz = z - oz;
+      const along = rx * cos + rz * sin;
+      const side = -rx * sin + rz * cos;
+      if (along > -3 || along < -17 || Math.abs(side) > 11) continue;
       for (let y = 1; y < WORLD_Y - 1; y += 1) clear(x, y, z);
     }
   }
@@ -746,67 +847,123 @@ function buildCoverScene() {
     }
   }
 
-  // 4. The causeway: grown loam walking out across the cut on a stone spine, with lamp posts.
-  const edge = Math.max(18, site.edge);
-  for (let r = 4; r <= edge + 3; r += 1) {
-    for (let side = -1; side <= 1; side += 1) {
-      const x = Math.round(ox + cos * r - sin * side);
-      const z = Math.round(oz + sin * r + cos * side);
+  // 4. The bridge: a grown deck of soil carried on a thin stone spine, with lumen burning in
+  // the deck itself. It must read as the player's path across the void, not as random rubble.
+  const BRIDGE_END = 16;
+  const LAMPS = [6, 10, 13];
+  for (let r = 4; r <= BRIDGE_END; r += 1) {
+    const half = r <= 11 ? 1 : r <= 14 ? 0 : 0;
+    for (let side = -half; side <= half; side += 1) {
+      // The leading edge is still spreading: gaps where the soil has only just rooted.
+      if (r >= 14 && (r + side) % 2 === 0) continue;
+      const [x, z] = at(r, side);
       clear(x, y0 + 1, z);
       clear(x, y0 + 2, z);
-      set(x, y0, z, LOAM);
+      set(x, y0, z, (r + side) % 4 === 0 ? MOSS : LOAM);
       if (inBounds(x, y0 - 1, z)) set(x, y0 - 1, z, STONE);
+      if (inBounds(x, y0 - 2, z) && r % 2 === 0) set(x, y0 - 2, z, STONE);
+      if (inBounds(x, y0 - 3, z) && r % 4 === 0) set(x, y0 - 3, z, STONE);
+    }
+    // Low rail posts make the bridge silhouette readable from the camera.
+    if (r % 3 === 0 && r < 14) {
+      for (const side of [-2, 2]) {
+        const [x, z] = at(r, side);
+        set(x, y0 + 1, z, MOSS);
+      }
     }
   }
-  for (let r = 5; r <= edge; r += 3) {
-    for (const side of [-2, 2]) {
-      const x = Math.round(ox + cos * r - sin * side);
-      const z = Math.round(oz + sin * r + cos * side);
-      set(x, y0 + 1, z, LOAM);
-      clear(x, y0 + 2, z);
-      // Only the posts the ring can still reach carry a living lamp.
-      if (r <= 11) set(x, y0 + 2, z, LUMEN);
-    }
+  for (const r of LAMPS) {
+    const [x, z] = at(r, 0);
+    clear(x, y0 + 1, z);
+    clear(x, y0 + 2, z);
+    set(x, y0, z, LUMEN);
+    ring.push([x, y0, z]);
   }
 
-  // 4b. A side jetty built off the pad: lit where the ring still reaches it, cracked past that.
-  const jettyX = sin;
-  const jettyZ = -cos;
+  // 4b. A second, shorter root-bridge splitting off the pad: growth is a network, not a single
+  // corridor. It has already lost its far end.
   for (let r = 5; r <= 11; r += 1) {
     for (let w = -1; w <= 1; w += 1) {
-      const x = Math.round(ox + jettyX * r - cos * w);
-      const z = Math.round(oz + jettyZ * r - sin * w);
+      const [x, z] = at(r, 5 + w);
       clear(x, y0 + 1, z);
       clear(x, y0 + 2, z);
-      set(x, y0, z, r < 7 ? LOAM : STONE);
+      set(x, y0, z, r < 7 ? LOAM : MOSS);
       if (inBounds(x, y0 - 1, z)) set(x, y0 - 1, z, STONE);
-    }
-  }
-  for (let r = 7; r <= 11; r += 2) {
-    const x = Math.round(ox + jettyX * r);
-    const z = Math.round(oz + jettyZ * r);
-    set(x, y0 + 1, z, LOAM);
-    if (r === 7) set(x, y0 + 2, z, LUMEN);
-  }
-
-  // 5. The far end has already lost its deck; a few blocks hang in the dark below it.
-  for (let r = edge + 1; r <= edge + 3; r += 1) {
-    for (let side = -1; side <= 1; side += 1) {
-      const x = Math.round(ox + cos * r - sin * side);
-      const z = Math.round(oz + sin * r + cos * side);
-      if (r > edge + 1 || side !== 1) clear(x, y0, z);
     }
   }
   for (let i = 0; i < 4; i += 1) {
-    const r = edge + 1 + i * 1.4;
-    const side = (i - 1.5) * 1.2;
-    const x = Math.round(ox + cos * r - sin * side);
-    const z = Math.round(oz + sin * r + cos * side);
-    set(x, y0 - 2 - i, z, LOAM);
+    const [x, z] = at(12 + i, 5 + (i % 2));
+    set(x, y0 - 1 - i, z, LOAM);
   }
 
-  // 4c. Collapse the near rim behind the pad: the camera looks across raw void at the edge it is
-  // about to lose, with cracked blocks still hanging on.
+  // 5. The far island: a small mound of rock adrift beyond the bridge's reach and a little
+  // lower than the pad, crowned with a broken ruin and a cave door lit from inside. The reason
+  // to cross — and the only thing out there in the dark.
+  const FAR = 21;
+  const farY = y0 - 3;
+  for (let along = -6; along <= 6; along += 1) {
+    for (let side = -6; side <= 6; side += 1) {
+      const d = Math.hypot(along, side * 0.92);
+      if (d > 5.4) continue;
+      const [x, z] = at(FAR + along, side);
+      const crown = farY + 1 + Math.round((1 - d / 5.4) * 2.2);
+      const bottom = farY - 3 - Math.round((1 - d / 5.4) * 4);
+      for (let y = bottom; y <= crown; y += 1) {
+        let id = STONE;
+        if (y === crown) id = (along + side) % 3 === 0 ? LOAM : MOSS;
+        else if (y > crown - 3) id = LOAM;
+        else if (y < farY - 2) id = DEEPSTONE;
+        set(x, y, z, id);
+      }
+      for (let y = crown + 1; y < crown + 10; y += 1) clear(x, y, z);
+    }
+  }
+
+  const farTop = (along, side) => {
+    const [x, z] = at(FAR + along, side);
+    return world.surfaceAt(x, z);
+  };
+
+  // The ruined gate: two pillars, one snapped short, and a lintel that no longer spans them.
+  for (const side of [-2, 2]) {
+    const [x, z] = at(FAR - 1, side);
+    const base = farTop(-1, side);
+    const h = side < 0 ? 4 : 2;
+    for (let y = 1; y <= h; y += 1) set(x, base + y, z, STONE);
+  }
+
+  // A broken watchtower behind the gate, one beacon still burning at its crown.
+  const [tx, tz] = at(FAR + 2, -3);
+  let towerBase = world.surfaceAt(tx, tz);
+  for (let y = 1; y <= 6; y += 1) set(tx, towerBase + y, tz, y === 6 ? LUMEN : DEEPSTONE);
+  ring.push([tx, towerBase + 6, tz]);
+
+  // The cave door, facing the bridge: a deep mouth cut into the near face with lumen burning
+  // inside it, so the far island offers a reward you can actually see from the pad.
+  for (let along = FAR - 5; along <= FAR - 2; along += 1) {
+    for (let side = -1; side <= 1; side += 1) {
+      for (let dy = 0; dy <= 1; dy += 1) {
+        const [x, z] = at(along, side);
+        clear(x, farY + 1 + dy, z);
+      }
+    }
+  }
+  for (let side = -1; side <= 1; side += 1) {
+    const [x, z] = at(FAR - 5, side);
+    set(x, farY + 3, z, STONE);
+  }
+  for (const side of [-2, 2]) {
+    const [x, z] = at(FAR - 5, side);
+    set(x, farY + 1, z, LUMEN);
+    ring.push([x, farY + 1, z]);
+  }
+  for (let dy = 0; dy <= 1; dy += 1) {
+    const [x, z] = at(FAR - 1, 0);
+    set(x, farY + 1 + dy, z, LUMEN);
+    ring.push([x, farY + 1 + dy, z]);
+  }
+
+  // 6. Collapse the near rim behind the pad so the outpost itself stands at the lip of nothing.
   for (let z = 2; z < WORLD_Z - 2; z += 1) {
     for (let x = 2; x < WORLD_X - 2; x += 1) {
       const rx = x - ox;
@@ -814,57 +971,68 @@ function buildCoverScene() {
       const along = rx * cos + rz * sin;
       const side = -rx * sin + rz * cos;
       if (along > -4.2 || along < -13 || side < -11 || side > 1) continue;
-      const raggedy = hash(x, 0, z) > 0.18;
-      if (!raggedy) continue;
+      if (hash(x, 0, z) <= 0.18) continue;
       for (let y = 1; y < WORLD_Y - 1; y += 1) clear(x, y, z);
     }
   }
   for (let i = 0; i < 5; i += 1) {
-    const x = Math.round(ox - cos * (6 + i * 1.3) + sin * (2 + i));
-    const z = Math.round(oz - sin * (6 + i * 1.3) - cos * (2 + i));
+    const [x, z] = at(-(6 + i * 1.3), -(2 + i));
     set(x, y0 - 2 - i, z, i % 2 ? LOAM : STONE);
   }
 
-  // Raised view from behind the ring, looking out along the causeway into the void.
+  // Three-quarter view behind the pad: the bridge runs straight away across open void and the
+  // lit ruin on the far island is the obvious destination.
   camera.position.set(
-    ox - cos * 8.5 - sin * 2.2,
-    y0 + 3.5,
-    oz - sin * 8.5 + cos * 2.2,
+    ox - cos * 10 - sin * 7.5,
+    y0 + 9.2,
+    oz - sin * 10 + cos * 7.5,
   );
-  camera.lookAt(ox + cos * 13, y0 - 0.6, oz + sin * 13);
+  camera.lookAt(ox + cos * 14, farY + 2.2, oz + sin * 14);
   player.pos.set(ox, y0 + 0.95, oz);
   player.vel.set(0, 0, 0);
 
-  survived = WAVE_SECONDS * 3 + (WAVE_SECONDS - 4);
-  // One grown-light tick: planted crystals root new soil into the pad, the twist made visible.
+  // Pick the far island and its lit cave mouth out of the black with two staged lights.
+  const [caveX, caveZ] = at(FAR - 3, 0);
+  addShotLight(caveX + 0.5, farY + 2.1, caveZ + 0.5, 0x63ffe4, 2.4, 28);
+  addShotLight(tx + 0.5, towerBase + 6.2, tz + 0.5, 0x8fffe8, 1.2, 16);
+
+  // One grown-light tick: planted crystals root new soil, the twist made literal.
   lumen.recompute(11, player.pos);
 
-  // 6. Age the causeway past the reach of the ring: lit at the base, cracked at the tip.
+  // 7. The far half of the bridge has fallen out of the ring's reach: it is cracking, sinking
+  // and losing planks. The near half stays whole and bright.
   stageCrumble((x, y, z) => {
     const rx = x - ox;
     const rz = z - oz;
-    const dist = Math.hypot(rx, rz);
-    if (dist < 8.5) return 0;
-    const far = Math.min(1, (dist - 8.5) / 8);
-    return 150 + far * 100 + hash(x, y, z) * 30;
+    const along = rx * cos + rz * sin;
+    const side = -rx * sin + rz * cos;
+    if (Math.abs(side) > 7) return 0;
+    if (along < 9 || along > 17.5) return 0;
+    return 120 + Math.min(1, (along - 9) / 7.5) * 130 + hash(x, y, z) * 28;
   });
 
-  // 7. Motelight on the ring, dust off the collapsing tip.
+  // 8. Light the ring and the far beacon, dust the broken spans.
   glowAround(ring, 2);
-  for (let i = 0; i < 22; i += 1) {
-    const r = edge + 1 + hash(i, 2, 3) * 4;
-    const side = (hash(i, 5, 7) - 0.5) * 5;
+  for (let i = 0; i < 26; i += 1) {
+    const r = 12 + hash(i, 2, 3) * 4;
+    const side = (hash(i, 5, 7) - 0.5) * 4;
+    const [x, z] = at(r, side);
     particles.burst(
-      ox + cos * r - sin * side,
-      y0 + 0.4 + hash(i, 9, 1) * 1.2,
-      oz + sin * r + cos * side,
+      x + (hash(i, 4, 2) - 0.5) * 0.7,
+      y0 - 0.2 - hash(i, 9, 1) * 2.2,
+      z + (hash(i, 6, 8) - 0.5) * 0.7,
       0x8a949f, 2, 0.9,
     );
   }
+  for (let i = 0; i < 10; i += 1) {
+    const angle = (i / 10) * TAU;
+    const [x, z] = at(FAR - 5 + Math.cos(angle) * 0.9, Math.sin(angle) * 0.9);
+    particles.glow(x + 0.5, y0 + 1.6, z + 0.5, 0x74ffe0);
+  }
 
-  plantedTotal = lumen.stats.planted;
+  applyRunNumbers();
   hud.update(hudPayload(lumen.stats));
-  hud.popup('+50 LIT', 'lit');
+  hud.buildHotbar(player.state.inventory, player.state.selected);
   viewmodel.visible = true;
   poseViewmodel(1, 0.62);
   coverBanner.classList.remove('hidden');
@@ -877,11 +1045,9 @@ function beginShotCover() {
   gameOverScreen.classList.add('hidden');
   hud.show();
   state = 'playing';
-  world.age = 48;
+  world.age = 44;
   buildCoverScene();
   updateLights();
-  hud.buildHotbar(player.state.inventory, player.state.selected);
-  hud.update(hudPayload(lumen.stats));
 }
 
 function tickShotCover() {
@@ -954,7 +1120,7 @@ function buildMineScene() {
   particles.burst(cx + 0.5, cy + 1.5, cz - 3.7, 0xa8fff0, 14, 1.6);
   particles.burst(cx - 7.5, cy - 1.5, cz + 0.5, 0xa8fff0, 5, 1.1);
 
-  plantedTotal = lumen.stats.planted;
+  applyRunNumbers();
   hud.update(hudPayload(lumen.stats));
   hud.popup('+50 LUMEN', 'plant');
   viewmodel.visible = true;
@@ -968,11 +1134,10 @@ function beginShotMine() {
   gameOverScreen.classList.add('hidden');
   hud.show();
   state = 'playing';
-  world.age = 40;
+  world.age = 44;
+  applyRunNumbers();
   buildMineScene();
   updateLights();
-  hud.buildHotbar(player.state.inventory, player.state.selected);
-  hud.update(hudPayload(lumen.stats));
 }
 
 function tickShotMine() {
@@ -1011,7 +1176,7 @@ function beginShotEnd() {
   const stats = lumen.stats;
   hud.setGameOverStats({
     living: stats.living,
-    planted: 7,
+    planted: RUN.planted,
     survived: 252,
   });
   gameOverScreen.classList.remove('hidden');

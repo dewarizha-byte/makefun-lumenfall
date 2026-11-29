@@ -48,12 +48,13 @@ export const BLOCKS = [
     drop: AIR, light: 0, hardness: 0, dust: 0x000000,
   },
   {
-    id: MOSS, name: 'Moss', color: 0x63a267, solid: true, glow: false,
-    drop: MOSS, light: 0, hardness: 0.22, dust: 0x6f9a72,
+    // Dark moss stone: the island's crust is cold grey rock furred with teal moss.
+    id: MOSS, name: 'Mossrock', color: 0x5c6a70, solid: true, glow: false,
+    drop: MOSS, light: 0, hardness: 0.22, dust: 0x6d8b82,
   },
   {
-    id: LOAM, name: 'Loam', color: 0x7c5c3a, solid: true, glow: false,
-    drop: LOAM, light: 0, hardness: 0.3, dust: 0x7d6142,
+    id: LOAM, name: 'Loam', color: 0x54473c, solid: true, glow: false,
+    drop: LOAM, light: 0, hardness: 0.3, dust: 0x6a5b4c,
   },
   {
     id: STONE, name: 'Stone', color: 0x78848f, solid: true, glow: false,
@@ -64,7 +65,7 @@ export const BLOCKS = [
     drop: DEEPSTONE, light: 0, hardness: 0.78, dust: 0x414b60,
   },
   {
-    id: LUMEN, name: 'Lumen', color: 0x21e2bd, solid: true, glow: true,
+    id: LUMEN, name: 'Lumen', color: 0x5cf5dc, solid: true, glow: true,
     drop: LUMEN, light: LUMEN_POWER, hardness: 0.55, dust: 0xa8fff0,
   },
   {
@@ -159,18 +160,24 @@ export function makeBlockTexture(id, face) {
         if (n > 0.93) { r = 226; g = 255; b = 249; }
         else if (n < 0.06) { r *= 0.42; g *= 0.6; b *= 0.6; }
       } else if (id === MOSS) {
-        if (top) {
-          factor = 0.78 + n * 0.34;
-          r = 74 * factor + 8;
-          g = 148 * factor + 18;
-          b = 82 * factor + 8;
-          if (n > 0.86) { r = 128; g = 196; b = 104; }
-          else if (n < 0.1) { r = 44; g = 92; b = 56; }
-        } else if (px % 5 === 0 && py < 6) {
-          // A green lip climbing over the dirt on the sides.
-          r = 78; g = 140; b = 78;
-        } else {
-          r = 108 * factor; g = 84 * factor; b = 54 * factor;
+        // Cold grey stone with teal moss creeping across it in soft patches — not grass.
+        factor = 0.82 + n * 0.26;
+        r = 90 * factor; g = 100 * factor; b = 106 * factor;
+        if ((px * 3 + py * 5 + face) % 23 === 0) factor *= 0.76;
+        const mossMask = Math.sin(px * 0.85 + face * 1.7)
+          + Math.sin(py * 0.7 + 1.1)
+          + Math.sin((px + py) * 0.52 + face);
+        const mossy = top ? mossMask > 0.15 : mossMask > 0.85;
+        if (mossy) {
+          factor = 0.8 + n * 0.3;
+          r = 38 * factor + 6;
+          g = 82 * factor + 8;
+          b = 84 * factor + 8;
+          if (n > 0.9) { r = 96 * factor; g = 168 * factor; b = 158 * factor; }
+          else if (n < 0.12) { r = 24; g = 44; b = 44; }
+        } else if (n > 0.94) {
+          // A pale fleck of old stone under the moss.
+          r = 152; g = 162; b = 166;
         }
       } else if (id === STONE) {
         factor = 0.8 + n * 0.26;
@@ -187,11 +194,11 @@ export function makeBlockTexture(id, face) {
         r = 86 * factor; g = 66 * factor; b = 48 * factor;
         if (px % 4 === 0) factor *= 0.82;
       } else {
-        // Loam: warm dirt with a scatter of dark pebbles.
+        // Loam: cold dark earth with a scatter of pale grit, not warm garden dirt.
         factor = 0.8 + n * 0.28;
-        if (n > 0.9) factor *= 0.62;
-        if (top) factor *= 1.04;
-        r = 132 * factor; g = 100 * factor; b = 66 * factor;
+        if (n > 0.9) factor *= 0.6;
+        if (n < 0.05) { r = 126; g = 116; b = 104; }
+        else { r = 92 * factor; g = 78 * factor; b = 64 * factor; }
       }
 
       if (bottom) { r *= 0.82; g *= 0.82; b *= 0.82; }

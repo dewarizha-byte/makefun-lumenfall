@@ -9,13 +9,13 @@
       "file": "screenshots/01-cover.jpg",
       "scene": "start",
       "query": "?shot=start",
-      "caption": "Cover: the dark eats 3 blocks in 0:04. A lumen ring holds a floating outpost while its half-built causeway cracks and falls into the void."
+      "caption": "Cover: the dark eats 3 blocks in 0:04. A lumen bridge of grown soil reaches across the void toward a ruined far island, its far end cracking while the lit pad holds."
     },
     {
       "file": "screenshots/02-mine.jpg",
       "scene": "mine",
       "query": "?shot=mine",
-      "caption": "Underground: mining a lumen crystal out of a cave wall, crack overlay and pickaxe mid-swing, with the dark-wave countdown running."
+      "caption": "Underground: a lantern-staff mines glowing prism crystals from dark moss stone, with crack overlay and world vitality visible."
     },
     {
       "file": "screenshots/03-title.jpg",
