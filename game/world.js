@@ -798,8 +798,10 @@ export function createWorld(seed) {
         + (world.get(x, y, z - 1) === AIR ? 1 : 0);
       const rim = 1 - Math.pow((exposedFaces - 1) / 5, 2);
       const rimFactor = Math.max(0, Math.min(1, rim));
+      // Boost rim so edges pop even more strongly against the dark.
+      const rimFactorStrong = Math.max(0, Math.min(1, rim * 1.5));
       const variation = 0.88 + hash3(x, y, z) * 0.2;
-      tmpColor.setHex(block.color).multiplyScalar(lit * (0.7 + 0.3 * rimFactor) * variation);
+      tmpColor.setHex(block.color).multiplyScalar(lit * (0.7 + 0.5 * rimFactorStrong) * variation);
       if (step > 0) {
         tmpColor.lerp(decayColor, step * 0.55);
         tmpColor.multiplyScalar(1 - step * 0.22);

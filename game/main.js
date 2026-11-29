@@ -86,9 +86,10 @@ scene.add(camera);
 // Sky/void stay dark - only the island surface gets bright bounce.
 const sky = new THREE.HemisphereLight(0x4a667a, 0x101a25, 1.6);
 scene.add(sky);
-// Soft ambient fill so shadows don't swallow the world; +50% for readability,
-  // void and sky stay dark; lit areas become clearly readable.
-  const ambientFill = new THREE.AmbientLight(0x1a2228, 0.95);
+// Soft ambient fill so shadows don't swallow the world; +100% for strong readability,
+  // void and sky stay dark; lit areas pop clearly.
+  // Doubled from 0.95 → 1.90 so the world no longer asks the player to squint.
+  const ambientFill = new THREE.AmbientLight(0x1a2228, 1.90);
   scene.add(ambientFill);
 
 // --------------------------------------------------------------- sky & stars
@@ -1178,8 +1179,8 @@ function buildMineScene() {
   particles.burst(cx + 0.5, cy + 1.5, cz - 3.7, 0xa8fff0, 14, 1.6);
   particles.burst(cx - 7.5, cy - 1.5, cz + 0.5, 0xa8fff0, 5, 1.1);
 
+  // ONE clear action: planting lumen spreads new soil and glows.
   applyRunNumbers();
-  hud.update(hudPayload(lumen.stats));
   hud.popup('+50 LUMEN', 'plant');
   viewmodel.visible = true;
   poseViewmodel(1, 0.82);
