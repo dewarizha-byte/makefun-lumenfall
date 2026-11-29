@@ -870,8 +870,6 @@ export function createWorld(seed) {
 
   // Soft additive halos over the crystals, so light has a visible source in the dark.
   const glowSprites = [];
-  // Island fog-glow sprites: a soft halo around the island perimeter separating it from the void.
-  const islandGlowSprites = [];
 
   function syncGlows() {
     const cells = world.lumenCells;
