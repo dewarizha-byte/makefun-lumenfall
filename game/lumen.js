@@ -1,4 +1,5 @@
 // The dark, and the light that holds it back.
+// LUMENFALL: light field flood, block aging, crumble, growth, player-facing light meter
 //
 // Every third of a second this module floods a light field out from every lumen crystal — a
 // six-way breadth-first walk where air costs one level per step and solid rock costs three. Then

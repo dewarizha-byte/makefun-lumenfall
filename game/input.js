@@ -1,4 +1,5 @@
 // Keyboard, mouse and pointer lock.
+// LUMENFALL: reads held keys, mouse look, one-shot actions, pointer lock
 //
 // Held keys are read directly by the frame loop. One-shot things — a click, a hotbar digit, a
 // wheel notch — are queued and taken exactly once, so no input is lost or doubled between frames.

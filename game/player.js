@@ -1,4 +1,5 @@
 // The wanderer.
+// LUMENFALL: player body, walk/sprint/jump physics, inventory, camera
 //
 // A box body that walks, sprints and jumps through the voxel grid, refuses to pass through solid
 // blocks axis by axis, and carries the pouch and the camera. Physics runs in small fixed steps so a

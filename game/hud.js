@@ -1,4 +1,5 @@
 // The HUD.
+// LUMENFALL: renders score, HUD panels, hotbar, popups, world vitals
 //
 // Score, planted lumen, world vitality, the shrine core's health, the light reaching the player,
 // the hotbar, the objective and dark-wave countdown, the warning line, the toast and the floating

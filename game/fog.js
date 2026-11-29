@@ -1,4 +1,5 @@
 // The dark itself, breathing.
+// LUMENFALL: title/end screen teal motes and soft orbs, decorative fog
 //
 // A transparent canvas of slow teal motes and a few large soft orbs, drawn only while its screen
 // is visible. It is decoration, but it keeps the title and ending from feeling like static pages.

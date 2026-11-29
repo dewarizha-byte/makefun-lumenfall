@@ -1,4 +1,5 @@
 // Dust, chips and crystals.
+// LUMENFALL: pooled point cloud for mining bursts, crack dust, island collapse
 //
 // One pooled THREE.Points cloud for everything that falls off a block: mining bursts, crack dust
 // and the final collapse. Dead motes are parked far below the island until they are reused, so a

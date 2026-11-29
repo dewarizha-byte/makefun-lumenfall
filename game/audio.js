@@ -1,4 +1,5 @@
 // Original procedural sound. No files, no samples, no network.
+// LUMENFALL: WebAudio envelopes for block break/place/harvest/plant/lose cues
 //
 // Every noise is a short WebAudio envelope built at the moment it plays: a filtered thump for
 // breaking rock, a soft click for placing, a rising shimmer for harvesting lumen, a colder chime

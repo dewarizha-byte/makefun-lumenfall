@@ -1,5 +1,7 @@
 # LUMENFALL — keep the light alive
 
+<!-- LUMENFALL: README with play instructions, make.fun rank/reward badges, MIT license -->
+
 A first-person voxel vigil in permanent darkness. The sun is gone and it is not coming back. Mine **lumen** from the caves, plant it to grow new soil into the void, and hold the dark back — or watch the island crumble block by block.
 
 **THE TWIST:** the dark eats unlit blocks at the island's edge. Planted lumen roots new soil into the void, so building outward means carrying light with you.

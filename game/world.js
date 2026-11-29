@@ -1,4 +1,5 @@
 // The island of LUMENFALL.
+// LUMENFALL: seeded world generation, chunked renderer, light+decay, glow sprites
 //
 // One seeded world: a ragged floating rock, worm-carved caves hiding lumen veins, phosphor trees
 // burning on the surface, and a flattened shrine where the player wakes. Generation is pure data
