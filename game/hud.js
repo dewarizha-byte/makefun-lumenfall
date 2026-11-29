@@ -88,32 +88,31 @@ export function createHud() {
 
   // ============= GOAL CHECKLIST =============
   function renderGoalChecklist(plantedLumen, bridgeLength, farIslandReached) {
-    // Goal 1: Plant 5 lumen
-    const goal1 = goalItem1;
-    goal1.innerHTML = `
+    // Counters are capped at their goals so a long run never shows an impossible 19/5.
+    const plantedShown = Math.min(5, Math.max(0, Math.round(plantedLumen || 0)));
+    const bridgeShown = Math.min(20, Math.max(0, Math.round(bridgeLength || 0)));
+    const reached = !!farIslandReached;
+
+    goalItem1.innerHTML = `
       <span>Plant 5 lumen</span>
-      <span class="progress">${plantedLumen}/5</span>
-      <span class="checkmark" id="checkmark-1">✓</span>
+      <span class="progress">${plantedShown}/5</span>
+      <span class="checkmark">✓</span>
     `;
-    goal1.classList.toggle('done', plantedLumen >= 5);
+    goalItem1.classList.toggle('done', plantedShown >= 5);
 
-    // Goal 2: Grow the bridge
-    const goal2 = goalItem2;
-    goal2.innerHTML = `
+    goalItem2.innerHTML = `
       <span>Grow the bridge</span>
-      <span class="progress">${Math.round(bridgeLength)}/20 m</span>
-      <span class="checkmark" id="checkmark-2">✓</span>
+      <span class="progress">${bridgeShown}/20 m</span>
+      <span class="checkmark">✓</span>
     `;
-    goal2.classList.toggle('done', farIslandReached);
+    goalItem2.classList.toggle('done', bridgeShown >= 20);
 
-    // Goal 3: Reach the far island
-    const goal3 = goalItem3;
-    goal3.innerHTML = `
+    goalItem3.innerHTML = `
       <span>Reach the far island</span>
-      <span class="progress">${farIslandReached ? '1/1' : '0/1'}</span>
-      <span class="checkmark" id="checkmark-3">✓</span>
+      <span class="progress">${reached ? '1/1' : '0/1'}</span>
+      <span class="checkmark">✓</span>
     `;
-    goal3.classList.toggle('done', farIslandReached);
+    goalItem3.classList.toggle('done', reached);
   }
 
   // ============= DARK STATUS PANEL =============
@@ -209,9 +208,9 @@ export function createHud() {
       lastLumen = data.lumen;
     }
 
-    const planted = data.planted || 0;
+    const planted = Math.min(5, data.planted || 0);
     const objective = planted >= 5
-      ? `GROW THE ISLAND — ${planted} LUMEN PLANTED`
+      ? `GROW THE ISLAND — 5 LUMEN PLANTED`
       : `PLANT LUMEN TO GROW GROUND — ${planted}/5`;
     if (objective !== lastObjective) {
       objectiveText.textContent = objective;
@@ -299,7 +298,7 @@ export function createHud() {
     updateSelection(data.selected);
 
     // Render goal checklist
-    const plantedLumen = data.planted || 0;
+    const plantedLumen = Math.min(5, data.planted || 0);
     const bridgeLength = data.bridgeLength || 0;
     const farIslandReached = data.farIslandReached || false;
     renderGoalChecklist(plantedLumen, bridgeLength, farIslandReached);

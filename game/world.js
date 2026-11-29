@@ -126,12 +126,12 @@ function makeCrackTexture() {
       angle += (rng() - 0.5) * 1.7;
       const nx = clamp(Math.round(x + Math.cos(angle) * (1 + rng() * 2)), 1, 14);
       const ny = clamp(Math.round(y + Math.sin(angle) * (1 + rng() * 2)), 1, 14);
-      // A dark fracture with a hot inner line: decay must still read on unlit rock.
-      ctx.fillStyle = 'rgba(3, 2, 6, 0.9)';
+      // A red-hot fracture: a block outside the light must read as doomed even in the dark.
+      ctx.fillStyle = 'rgba(64, 3, 8, 0.95)';
       ctx.fillRect(nx, ny, 2, 2);
-      ctx.fillStyle = 'rgba(255, 150, 86, 0.92)';
+      ctx.fillStyle = 'rgba(255, 58, 58, 0.98)';
       ctx.fillRect(nx, ny, 1, 1);
-      ctx.fillStyle = 'rgba(255, 214, 168, 0.7)';
+      ctx.fillStyle = 'rgba(255, 176, 150, 0.85)';
       ctx.fillRect(nx, ny - 1, 1, 1);
       x = nx;
       y = ny;
@@ -208,7 +208,8 @@ export function createWorld(seed) {
   const SHARDS = 3;
   const dummy = new THREE.Object3D();
   const tmpColor = new THREE.Color();
-  const decayColor = new THREE.Color(0x3a0a12);
+  // Doomed blocks glow a hard, obvious red: the build rule has to read from across the island.
+  const decayColor = new THREE.Color(0xe02436);
 
   // Six material slots per block, one per BoxGeometry face, each with its own pixel-art map.
   const materials = new Map();
@@ -792,6 +793,7 @@ export function createWorld(seed) {
       mesh.setMatrixAt(slot, dummy.matrix);
 
       const level = Math.min(MAX_LIGHT, light[index]);
+      const doomed = level < LIGHT_ALIVE;
       const lit = 0.12 + 0.88 * Math.pow(level / MAX_LIGHT, 0.72);
       // Rim light: brighten edges facing outward so block silhouettes read clearly.
       // Compute a rim factor based on how many faces are exposed to air (edge blocks get more rim).
@@ -806,10 +808,16 @@ export function createWorld(seed) {
       // Boost rim so edges pop even more strongly against the dark.
       const rimFactorStrong = Math.max(0, Math.min(1, rim * 1.5));
       const variation = 0.88 + hash3(x, y, z) * 0.2;
-      tmpColor.setHex(block.color).multiplyScalar(lit * (0.7 + 0.5 * rimFactorStrong) * variation);
+      let shade = lit * (0.7 + 0.5 * rimFactorStrong) * variation;
+      // A doomed block keeps its base colour vivid even with no light left in it: the red mark
+      // has to read from across the void, not fade into the same black as the dark.
+      if (doomed && step > 0) shade = Math.max(shade, 0.6);
+      tmpColor.setHex(block.color).multiplyScalar(shade);
       if (step > 0) {
-        tmpColor.lerp(decayColor, step * 0.55);
-        tmpColor.multiplyScalar(1 - step * 0.22);
+        // Outside every light circle a block goes red before it falls; blocks still in the light
+        // only lose a little shine. This is the whole build rule, visible at a glance.
+        tmpColor.lerp(decayColor, doomed ? 0.6 + step * 0.3 : step * 0.3);
+        tmpColor.multiplyScalar(1 - step * (doomed ? 0.02 : 0.16));
       }
       mesh.setColorAt(slot, tmpColor);
 
@@ -1089,62 +1097,85 @@ export function createWorld(seed) {
     }
   }
 
-  // Light radius glow circles showing the chain-light twist
-  const lightRadiusSprites = [];
+  // Light circles: every lumen throws a flat, crisp ring of glow onto the ground around it, so
+  // the build rule reads as a shape — "only what your light touches survives." Bridges built
+  // outside a ring are visibly outside it.
+  const lightCircleGeometry = new THREE.PlaneGeometry(1, 1);
+  const lightCircleTexture = makeLightCircleTexture();
+  const lightCircleMaterial = new THREE.MeshBasicMaterial({
+    map: lightCircleTexture,
+    transparent: true,
+    opacity: 0.8,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    fog: true,
+  });
+  const lightCircleGroup = new THREE.Group();
+  world.group.add(lightCircleGroup);
+  const lightCircles = [];
+  /** How far planted light reaches across the ground, in blocks. */
+  const LIGHT_CIRCLE_RADIUS = 4.2;
 
   function renderLightRadiusGlow() {
-    // Create glow sprites for each lumen block showing its chain light radius
-    for (let i = 0; i < world.lumenCells.length; i += 1) {
-      const index = world.lumenCells[i];
-      let sprite = lightRadiusSprites[i];
-      if (!sprite) {
-        const glowRadiusTex = createLightRadiusTexture();
-        sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: glowRadiusTex,
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          fog: true,
-        }));
-        sprite.renderOrder = 1;
-        world.glowGroup.add(sprite);
-        lightRadiusSprites[i] = sprite;
+    const cells = world.lumenCells;
+    for (let i = 0; i < cells.length; i += 1) {
+      const index = cells[i];
+      let circle = lightCircles[i];
+      if (!circle) {
+        circle = new THREE.Mesh(lightCircleGeometry, lightCircleMaterial);
+        circle.rotation.x = -Math.PI / 2;
+        circle.renderOrder = 1;
+        lightCircleGroup.add(circle);
+        lightCircles[i] = circle;
       }
       const x = index % SX;
       const z = Math.floor(index / SX) % SZ;
       const y = Math.floor(index / (SX * SZ));
-      const chainId = world.lightChains.get(index) || 0;
-      const chainSize = world.chainLightRadius * 0.3;
-      // Make the glow bigger for chain heads
-      if (chainId === 1) { // first block in a chain
-        sprite.scale.set(chainSize * 2, chainSize * 2, 1);
-        sprite.material.opacity = 0.3;
-        sprite.material.color.set(0x74ffe0);
-      } else {
-        sprite.scale.set(chainSize, chainSize, 1);
-        sprite.material.opacity = 0.15;
-        sprite.material.color.set(0x1f9d86);
+      // Drop the ring onto the ground the crystal stands on, not on top of the crystal: a lantern
+      // on a post must paint its circle on the deck, so skip isolated support blocks (posts and
+      // plinths have open sides) and land on the first block that is part of the ground mass.
+      let groundY = 0;
+      for (let sy = Math.min(SY - 1, y - 1); sy >= 0; sy -= 1) {
+        if (!isSolid(world.get(x, sy, z))) continue;
+        let support = 0;
+        if (isSolid(world.get(x + 1, sy, z))) support += 1;
+        if (isSolid(world.get(x - 1, sy, z))) support += 1;
+        if (isSolid(world.get(x, sy, z + 1))) support += 1;
+        if (isSolid(world.get(x, sy, z - 1))) support += 1;
+        if (support >= 2) {
+          groundY = sy + 1;
+          break;
+        }
       }
-      sprite.position.set(x + 0.5, y + 0.01, z + 0.5);
-      sprite.visible = true;
+      const power = Math.min(MAX_LIGHT, light[index]) / MAX_LIGHT;
+      const size = LIGHT_CIRCLE_RADIUS * 2 * (0.78 + power * 0.22);
+      circle.position.set(x + 0.5, groundY + 0.045, z + 0.5);
+      circle.scale.set(size, size, 1);
+      circle.visible = light[index] > 0;
     }
-    // Hide extras
-    for (let i = world.lumenCells.length; i < lightRadiusSprites.length; i += 1) {
-      lightRadiusSprites[i].visible = false;
+    for (let i = cells.length; i < lightCircles.length; i += 1) {
+      lightCircles[i].visible = false;
     }
   }
 
-  function createLightRadiusTexture() {
+  function makeLightCircleTexture() {
+    const size = 256;
     const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 64;
+    canvas.width = size;
+    canvas.height = size;
     const ctx = canvas.getContext('2d');
-    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gradient.addColorStop(0, 'rgba(116, 255, 224, 0.8)');
-    gradient.addColorStop(0.5, 'rgba(31, 157, 134, 0.4)');
-    gradient.addColorStop(1, 'rgba(31, 157, 134, 0)');
+    const c = size / 2;
+    const gradient = ctx.createRadialGradient(c, c, 0, c, c, c);
+    gradient.addColorStop(0, 'rgba(126, 255, 232, 0.20)');
+    gradient.addColorStop(0.45, 'rgba(96, 245, 218, 0.10)');
+    gradient.addColorStop(0.80, 'rgba(130, 255, 232, 0.16)');
+    gradient.addColorStop(0.93, 'rgba(185, 255, 242, 0.34)');
+    gradient.addColorStop(1, 'rgba(120, 255, 228, 0)');
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 64, 64);
+    ctx.beginPath();
+    ctx.arc(c, c, c - 2, 0, TAU);
+    ctx.fill();
     const texture = new THREE.CanvasTexture(canvas);
     texture.needsUpdate = true;
     return texture;
@@ -1245,6 +1276,9 @@ export function createWorld(seed) {
     crystalMaterial.dispose();
     crystalGeometry.dispose();
     for (const sprite of glowSprites) sprite.material.dispose();
+    lightCircleGeometry.dispose();
+    lightCircleTexture.dispose();
+    lightCircleMaterial.dispose();
     boxGeometry.dispose();
     glowTexture.dispose();
     glowBaseMaterial.dispose();

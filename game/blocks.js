@@ -32,11 +32,11 @@ export const LUMEN_POWER = 12;
 export const LIGHT_ALIVE = 2;
 
 /**
- * How long a solid block lasts in the dark, in seconds. Rock that has been lit and then lost its
- * light cracks quickly — losing a light source has to hurt. Rock that has never been lit gets a
- * long, staggered grace so the island erodes in a ragged line instead of vanishing at once.
+ * The build rule, in seconds: a block that falls outside every light circle turns red, cracks and
+ * drops into the void three seconds later. Rock that has never been lit gets a long, staggered
+ * grace so the island erodes in a ragged line instead of vanishing at once.
  */
-export const DARK_GRACE_LIT = 14;
+export const DARK_GRACE_LIT = 3;
 export const DARK_GRACE_DARK = 88;
 
 /**

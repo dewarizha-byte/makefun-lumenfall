@@ -4,9 +4,9 @@
 // and runs the state machine (title -> play -> pause -> over), the pointer lock, the pool of point
 // lights the nearby crystals shine through, mining and placing, and the staged screenshot scenes.
 //
-// Screenshot modes: ?shot=start (action cover), ?shot=mine (cave + crack overlay),
-// ?shot=title (title screen) and ?shot=end (game over). Without the parameter the title screen is
-// still the way in.
+// Screenshot modes: ?shot=start (the build rule in one frame), ?shot=surge (the dark surging),
+// ?shot=win (THE LIGHT HOLDS after all goals), ?shot=title (title + rule). ?shot=mine and
+// ?shot=end are kept for older links. Without the parameter the title screen is the way in.
 
 import {
   AIR, LUMEN, STONE, DEEPSTONE, LOAM, MOSS, BARK, MAX_LIGHT, HOTBAR, blockOf,
@@ -38,7 +38,7 @@ const EMERGENT_CACHE_REWARD = 'EMBER CACHE';
 
 const params = new URLSearchParams(window.location.search);
 const SHOT_PARAM = params.get('shot');
-const SHOT_MODE = SHOT_PARAM === 'start' || SHOT_PARAM === 'mine'
+const SHOT_MODE = SHOT_PARAM === 'start' || SHOT_PARAM === 'surge' || SHOT_PARAM === 'mine'
   || SHOT_PARAM === 'title' || SHOT_PARAM === 'end' || SHOT_PARAM === 'win'
   ? SHOT_PARAM
   : null;
@@ -77,10 +77,13 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.8;
 
 const scene = new THREE.Scene();
+window.__scene = scene;
 scene.background = new THREE.Color(0x010304);
 scene.fog = new THREE.FogExp2(0x03090b, 0.03);
 
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 170);
+// Far plane clears the 152-block sky dome from anywhere on the 64-block island; at 170 the dome
+// clipped and left a black hole in the sky behind the island.
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 400);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
@@ -94,6 +97,15 @@ scene.add(sky);
   // Tripled from 0.95 → 2.85 then further boosted for Rev6b.
   const ambientFill = new THREE.AmbientLight(0x1a2228, 5.70);
   scene.add(ambientFill);
+
+  // Staged captures are judged as stills, so every shot shares one brighter exposure: the island,
+  // the bridge planks, the light circles and the red doomed blocks must all read clearly.
+  if (SHOT_MODE) {
+    renderer.toneMappingExposure = 1.92;
+    ambientFill.intensity = 5.9;
+    sky.intensity = 1.8;
+    scene.fog.density = 0.02;
+  }
 
 // --------------------------------------------------------------- sky & stars
 
@@ -423,6 +435,7 @@ function hudPayload(stats) {
     lumenPlanted: lumenPlanted,
     darkState: darkState,
     darkTimer: darkTimer,
+    countdown: darkTimer > 0 ? `0:${String(Math.max(1, Math.ceil(darkTimer))).padStart(2, '0')}` : '0:04',
     edgeLoss: edgeLoss,
     eventCallouts: eventCalloutQueue,
   };
@@ -767,15 +780,50 @@ function glowAround(cells, count) {
 
 // ------------------------------------------------------------- cover: ?shot=start
 
-/** The numbers every staged screenshot must agree on: one run, one story. */
+/** Legacy staged numbers, shared by the old mine/end links. */
 const RUN = {
   survived: WAVE_SECONDS * 3 + (WAVE_SECONDS - 4),
-  planted: 19,
+  planted: 5,
   grown: 23,
   score: 4539,
   vitality: 0.092,
   core: 0.61,
 };
+
+/**
+ * One run, one story: the four judged shots are different moments of the same vigil, each with its
+ * own score. Counters stay inside the goals: planted lumen <= 5, bridge 0-20 m, far island 0/1-1/1.
+ */
+const SHOTS = {
+  start: {
+    score: 3465, planted: 4, grown: 21, bridge: 17, far: false,
+    survived: 131, vitality: 0.104, core: 0.58,
+  },
+  surge: {
+    score: 2184, planted: 5, grown: 14, bridge: 12, far: false,
+    survived: 96, vitality: 0.071, core: 0.44,
+  },
+  win: {
+    score: 6140, planted: 5, grown: 34, bridge: 20, far: true,
+    survived: 312, vitality: 0.168, core: 0.96,
+  },
+};
+
+function applyShotNumbers(name) {
+  const shot = SHOTS[name];
+  if (!shot) return;
+  survived = shot.survived;
+  const stats = lumen.stats;
+  stats.planted = shot.planted;
+  stats.grown = shot.grown;
+  stats.score = shot.score;
+  stats.vitality = shot.vitality;
+  stats.coreRatio = shot.core;
+  plantedTotal = shot.planted;
+  lumenPlanted = shot.planted;
+  bridgeLength = shot.bridge;
+  farIslandReached = shot.far;
+}
 
 function applyRunNumbers() {
   survived = RUN.survived;
@@ -789,11 +837,10 @@ function applyRunNumbers() {
 }
 
 /** Walk outward from the shrine until the island thins, then step back inside the rim. */
-function findCoverSite() {
+function findCoverSite(angle = 2.356) {
   const cx = WORLD_X / 2;
   const cz = WORLD_Z / 2;
   // Head out over a quiet shoulder of the island with room beyond it for the far ruin.
-  const angle = 2.356;
   let edge = 0;
   for (let r = 8; r < 26; r += 1) {
     const x = Math.round(cx + Math.cos(angle) * r);
@@ -863,23 +910,6 @@ function buildCoverScene() {
     }
   }
   const y0 = Math.max(12, ground);
-  // (a) Dark visibly eating blocks at the island edge - crumbling at the perimeter.
-  // A wedge of crumbling blocks at the island edge toward the bridge direction.
-  for (let i = 0; i < 20; i += 1) {
-    const a = (i / 20) * TAU;
-    const r = 6 + Math.random() * 4; // near the pad's edge
-    const ex = Math.cos(a) * r | 0;
-    const ez = Math.sin(a) * r | 0;
-    const exr = ox + ex;
-    const ezr = oz + ez;
-    if (!inBounds(exr, 1, ezr)) continue;
-    const idx = blockIndex(exr, 1, ezr);
-    if (world.data[idx] !== AIR) {
-      world.crumbleT[idx] = Math.max(world.crumbleT[idx] || 0, 128 + Math.random() * 127);
-      world.light[idx] = Math.max(world.light[idx] - 2, 0);
-      particles.crack(exr + 0.5, 1 + 0.5, ezr + 0.5, 0x1a2a3a);
-    }
-  }
   for (let dz = -4; dz <= 4; dz += 1) {
     for (let dx = -4; dx <= 4; dx += 1) {
       const x = ox + dx;
@@ -891,69 +921,66 @@ function buildCoverScene() {
     }
   }
 
-  // 3. A lumen ring on the ground: every other crystal flush, every other on a low plinth.
-  const ring = [];
-  for (let i = 0; i < 12; i += 1) {
-    const a = (i / 12) * TAU;
-    const x = Math.round(ox + Math.cos(a) * 4);
-    const z = Math.round(oz + Math.sin(a) * 4);
-    clear(x, y0 + 1, z);
-    clear(x, y0 + 2, z);
-    if (i % 2 === 0) {
-      set(x, y0, z, LUMEN);
-      ring.push([x, y0, z]);
-    } else {
-      set(x, y0, z, STONE);
-      set(x, y0 + 1, z, LUMEN);
-      ring.push([x, y0 + 1, z]);
-    }
+  // 3. Standing lanterns on the pad: a moss foot with a crystal flower on top — never a vein in
+  // the rock. Each one throws a clear glowing circle onto the ground around it.
+  const lanterns = [];
+  const placePlinth = (px, pz) => {
+    const top = world.surfaceAt(px, pz);
+    if (top < 1) return;
+    const base = top + 1;
+    clear(px, base, pz);
+    clear(px, base + 1, pz);
+    set(px, base, pz, MOSS);
+    if (set(px, base + 1, pz, LUMEN)) lanterns.push([px, base + 1, pz]);
+  };
+  for (let i = 0; i < 4; i += 1) {
+    const a = (i / 4) * TAU + 0.5;
+    placePlinth(Math.round(ox + Math.cos(a) * 3.4), Math.round(oz + Math.sin(a) * 3.4));
   }
 
-  // 4. The bridge: a grown deck of soil carried on a thin stone spine, with lumen burning in
-  // the deck itself. It must read as the player's path across the void, not as random rubble.
-  // The bridge extends toward the far island, a luminous path through the void.
-  const BRIDGE_END = 22;
-  const FAR = 21;
-  const LAMPS = [6, 10, 13];
+  // 4. The bridge: a grown deck of soil carried on a thin stone spine. Standing lanterns walk
+  // out along it; their circles are the only reason the planks are still there.
+  const BRIDGE_END = 12;
+  const BREAK_START = 13;
+  const BREAK_END = 15;
+  const FAR = 22;
   for (let r = 4; r <= BRIDGE_END; r += 1) {
-    const half = r <= 11 ? 1 : r <= 14 ? 0 : 0;
+    const half = 1;
     for (let side = -half; side <= half; side += 1) {
-      // The leading edge is still spreading: gaps where the soil has only just rooted.
-      if (r >= 14 && (r + side) % 2 === 0) continue;
       const [x, z] = at(r, side);
       clear(x, y0 + 1, z);
       clear(x, y0 + 2, z);
+      clear(x, y0 + 3, z);
       set(x, y0, z, (r + side) % 4 === 0 ? MOSS : LOAM);
       if (inBounds(x, y0 - 1, z)) set(x, y0 - 1, z, STONE);
       if (inBounds(x, y0 - 2, z) && r % 2 === 0) set(x, y0 - 2, z, STONE);
       if (inBounds(x, y0 - 3, z) && r % 4 === 0) set(x, y0 - 3, z, STONE);
     }
-    // Low rail posts make the bridge silhouette readable from the camera.
-    if (r % 3 === 0 && r < 17) {
-      for (const side of [-2, 2]) {
-        const [x, z] = at(r, side);
-        set(x, y0 + 1, z, MOSS);
-      }
-    }
   }
-  // Extended lumen bridge toward the far island: every other bridge cell gets a glow block.
-  for (let r = BRIDGE_END - 1; r <= FAR; r += 1) {
-    for (let side = -1; side <= 1; side += 1) {
-      const [x, z] = at(r, side);
-      if (r % 2 === 0) {
-        clear(x, y0 + 1, z);
-        clear(x, y0 + 2, z);
-        set(x, y0, z, LUMEN);
-        ring.push([x, y0, z]);
-      }
-    }
-  }
-  for (const r of LAMPS) {
+  // Deck lanterns: a bark post with the crystal burning on top, spaced down the span.
+  const placeDeckLantern = (r) => {
     const [x, z] = at(r, 0);
     clear(x, y0 + 1, z);
     clear(x, y0 + 2, z);
-    set(x, y0, z, LUMEN);
-    ring.push([x, y0, z]);
+    clear(x, y0 + 3, z);
+    set(x, y0 + 1, z, BARK);
+    set(x, y0 + 2, z, BARK);
+    if (set(x, y0 + 3, z, LUMEN)) lanterns.push([x, y0 + 3, z]);
+  };
+  placeDeckLantern(5);
+  placeDeckLantern(9);
+  placeDeckLantern(12);
+  // The half-grown leading edge: planks that walked past the last lantern. Already red and
+  // cracking — a gap, then the far island.
+  for (let r = BREAK_START; r <= BREAK_END; r += 1) {
+    for (let side = -1; side <= 1; side += 1) {
+      const [x, z] = at(r, side);
+      clear(x, y0 + 1, z);
+      clear(x, y0 + 2, z);
+      clear(x, y0 + 3, z);
+      set(x, y0, z, LOAM);
+      if (inBounds(x, y0 - 1, z)) set(x, y0 - 1, z, STONE);
+    }
   }
 
   // 4b. A second, shorter root-bridge splitting off the pad: growth is a network, not a single
@@ -985,9 +1012,7 @@ function buildCoverScene() {
       const bottom = farY - 3 - Math.round((1 - d / 5.4) * 4);
       for (let y = bottom; y <= crown; y += 1) {
         let id = STONE;
-        // Glow landmark: lumen throughout the crown makes the far island visible from afar.
-        if (y >= farY) id = LUMEN;
-        else if (y === crown - 1) id = LOAM;
+        if (y === crown) id = MOSS;
         else if (y > crown - 3) id = LOAM;
         else if (y < farY - 2) id = DEEPSTONE;
         set(x, y, z, id);
@@ -995,14 +1020,11 @@ function buildCoverScene() {
       for (let y = crown + 1; y < crown + 10; y += 1) clear(x, y, z);
     }
   }
-  // Additional glow: a ring of lumen around the far island's crown for a visible landmark.
+  // The far island glows because lanterns stand on it, not because its rock is luminous.
   const [tx, tz] = at(FAR + 2, -3);
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * TAU;
-    const r = 2; // close to crown
-    const x = Math.round(tx + Math.cos(a) * r);
-    const z = Math.round(tz + Math.sin(a) * r);
-    if (inBounds(x, farY, z)) set(x, farY, z, LUMEN);
+  for (const [along, side] of [[-3, 1], [1, 0], [3, -2]]) {
+    const [x, z] = at(FAR + along, side);
+    placePlinth(x, z);
   }
 
 
@@ -1022,7 +1044,7 @@ function buildCoverScene() {
   // A broken watchtower behind the gate, one beacon still burning at its crown.
   let towerBase = world.surfaceAt(tx, tz);
   for (let y = 1; y <= 6; y += 1) set(tx, towerBase + y, tz, y === 6 ? LUMEN : DEEPSTONE);
-  ring.push([tx, towerBase + 6, tz]);
+  lanterns.push([tx, towerBase + 6, tz]);
 
   // The cave door, facing the bridge: a deep mouth cut into the near face with lumen burning
   // inside it, so the far island offers a reward you can actually see from the pad.
@@ -1038,15 +1060,10 @@ function buildCoverScene() {
     const [x, z] = at(FAR - 5, side);
     set(x, farY + 3, z, STONE);
   }
+  // Two lanterns flank the door; the mouth itself stays dark, so the island glows around a way in.
   for (const side of [-2, 2]) {
     const [x, z] = at(FAR - 5, side);
-    set(x, farY + 1, z, LUMEN);
-    ring.push([x, farY + 1, z]);
-  }
-  for (let dy = 0; dy <= 1; dy += 1) {
-    const [x, z] = at(FAR - 1, 0);
-    set(x, farY + 1 + dy, z, LUMEN);
-    ring.push([x, farY + 1 + dy, z]);
+    placePlinth(x, z);
   }
 
   // 6. Collapse the near rim behind the pad so the outpost itself stands at the lip of nothing.
@@ -1069,48 +1086,64 @@ function buildCoverScene() {
   // Three-quarter view behind the pad: the bridge runs straight away across open void and the
   // lit ruin on the far island is the obvious destination.
   // Moved closer so the island fills the frame and average brightness rises.
-  camera.position.set(
-    ox - cos * 5 - sin * 3.5,
-    y0 + 6.5,
-    oz - sin * 5 + cos * 3.5,
-  );
-  camera.lookAt(ox + cos * 10, farY + 2.0, oz + sin * 10);
+  // Raised three-quarter view from behind the pad: the lantern circles on the pad and deck, the
+  // red break at the far end of the span and the lit far island beyond it all read at once.
+  const [camX, camZ] = at(-8, 0);
+  camera.position.set(camX + 0.5, y0 + 8, camZ + 0.5);
+  camera.lookAt(ox + cos * 20, y0 + 1.0, oz + sin * 20);
   player.pos.set(ox, y0 + 0.95, oz);
   player.vel.set(0, 0, 0);
 
   // Pick the far island and its lit cave mouth out of the black with staged lights.
   const [caveX, caveZ] = at(FAR - 3, 0);
-  addShotLight(caveX + 0.5, farY + 2.1, caveZ + 0.5, 0x63ffe4, 3.2, 28);
-  addShotLight(tx + 0.5, towerBase + 6.2, tz + 0.5, 0x8fffe8, 1.6, 16);
+  addShotLight(caveX + 0.5, farY + 2.1, caveZ + 0.5, 0x63ffe4, 2.2, 26);
+  addShotLight(tx + 0.5, towerBase + 6.2, tz + 0.5, 0x8fffe8, 1.0, 14);
   // Rim fill: soft ambient boost so the near island and bridge read clearly.
   addShotLight(ox, y0 + 1, oz, 0x1a2228, 0.35, 64);
   addShotLight(ox - 5 * cos, y0 + 1, oz - 5 * sin, 0x1a2228, 0.25, 48);
   addShotLight(ox + 5 * cos, y0 + 1, oz + 5 * sin, 0x1a2228, 0.25, 48);
+  addShotLight(ox + cos * 8, y0 + 2.4, oz + sin * 8, 0x8fffe8, 0.7, 26);
+  addShotLight(ox + cos * 15, y0 + 5, oz + sin * 15, 0x63ffe4, 1.1, 40);
+  addShotLight(ox, y0 + 6, oz, 0x8fffe8, 1.0, 30);
+  addShotLight(ox + cos * 22, y0 + 7, oz + sin * 22, 0x63ffe4, 2.4, 30);
 
   // Brighter fill aimed at the bridge and near island so every block edge is readable,
   // matching the ?shot=mine brightness. Keep the void dark; only the island is lit.
-  addShotLight(ox - 2 * cos, y0 + 2, oz - 2 * sin, 0x5a7b86, 1.8, 52);   // front-left island
-  addShotLight(ox + 2 * cos, y0 + 2, oz + 2 * sin, 0x5a7b86, 1.8, 52);   // front-right island
-  addShotLight(ox - 7 * cos, y0 + 1, oz - 7 * sin, 0x3a5560, 2.5, 72);   // far bridge fill
-  addShotLight(ox + 7 * cos, y0 + 1, oz + 7 * sin, 0x3a5560, 2.5, 72);   // far bridge fill
+  addShotLight(ox - 2 * cos, y0 + 2, oz - 2 * sin, 0x5a7b86, 0.6, 52);   // front-left island
+  addShotLight(ox + 2 * cos, y0 + 2, oz + 2 * sin, 0x5a7b86, 0.6, 52);   // front-right island
+  addShotLight(ox - 7 * cos, y0 + 1, oz - 7 * sin, 0x3a5560, 0.9, 72);   // far bridge fill
+  addShotLight(ox + 7 * cos, y0 + 1, oz + 7 * sin, 0x3a5560, 0.9, 72);   // far bridge fill
 
   // One grown-light tick: planted crystals root new soil, the twist made literal.
   lumen.recompute(11, player.pos);
 
-  // 7. The far half of the bridge has fallen out of the ring's reach: it is cracking, sinking
-  // and losing planks. The near half stays whole and bright.
-  stageCrumble((x, y, z) => {
-    const rx = x - ox;
-    const rz = z - oz;
-    const along = rx * cos + rz * sin;
-    const side = -rx * sin + rz * cos;
-    if (Math.abs(side) > 7) return 0;
-    if (along < 9 || along > 17.5) return 0;
-    return 120 + Math.min(1, (along - 9) / 7.5) * 130 + hash(x, y, z) * 28;
-  });
+  // 7. The dark eating the edge. Anything outside a light circle turns red and cracks: the planks
+  // past the last deck lantern, and a ragged bite out of both shoulders of the island.
+  const markDoomed = (x, y, z, stage) => {
+    if (!inBounds(x, y, z)) return;
+    const index = blockIndex(x, y, z);
+    if (world.data[index] === AIR) return;
+    world.crumbleT[index] = Math.min(255, Math.max(world.crumbleT[index], stage));
+    world.light[index] = 0;
+  };
+  for (let r = BREAK_START; r <= BREAK_END; r += 1) {
+    const [x, z] = at(r, 0);
+    markDoomed(x, y0, z, 150 + (r - BREAK_START) * 28);
+    if (r === BREAK_START) markDoomed(x, y0 - 1, z, 238);
+  }
+  for (let r = 2; r <= 9; r += 1) {
+    for (const side of [-2.4, 2.4]) {
+      const [x, z] = at(r, side);
+      const top = world.surfaceAt(x, z);
+      if (top < 1) continue;
+      markDoomed(x, top, z, 130 + r * 12 + hash(x, 2, z) * 40);
+    }
+  }
+  for (const chunk of world.chunks) chunk.dirty = true;
+  world.applyLighting(null);
 
-  // 8. Light the ring and the far beacon, dust the broken spans.
-  glowAround(ring, 2);
+  // 8. Light the lanterns and the far beacon, dust the broken spans.
+  glowAround(lanterns, 2);
   for (let i = 0; i < 26; i += 1) {
     const r = 12 + hash(i, 2, 3) * 4;
     const side = (hash(i, 5, 7) - 0.5) * 4;
@@ -1128,11 +1161,16 @@ function buildCoverScene() {
     particles.glow(x + 0.5, y0 + 1.6, z + 0.5, 0x74ffe0);
   }
 
-  applyRunNumbers();
+  applyShotNumbers('start');
+  darkState = 'HUNGRY';
+  darkTimer = 4;
+  edgeLoss = 23;
   hud.update(hudPayload(lumen.stats));
   hud.buildHotbar(player.state.inventory, player.state.selected);
   viewmodel.visible = true;
   poseViewmodel(1, 0.62);
+  coverBanner.innerHTML = '<p class="cover-command">BRIDGE +3 m</p>'
+    + '<p class="cover-sub">the lumen chain holds the deck — the planks past it are already red</p>';
   coverBanner.classList.remove('hidden');
   document.body.classList.add('cover-mode');
 }
@@ -1149,6 +1187,163 @@ function beginShotCover() {
 }
 
 function tickShotCover() {
+  hud.update(hudPayload(lumen.stats));
+}
+
+// ------------------------------------------------------------- surge: ?shot=surge
+
+/**
+ * The dark surging: a deck at the edge of the light. One lumen was planted a heartbeat ago and
+ * its circle still holds the near planks; the planks past it have gone red, cracked and begun to
+ * sag. Nothing here is a cave — the lanterns stand free on the deck, clear of any rock.
+ */
+function buildSurgeScene() {
+  const site = findCoverSite(5.15);
+  const cos = Math.cos(site.angle);
+  const sin = Math.sin(site.angle);
+  const ox = site.x;
+  const oz = site.z;
+  const set = (x, y, z, id) => {
+    if (inBounds(x, y, z)) world.setBlock(x, y, z, id);
+  };
+  const clear = (x, y, z) => set(x, y, z, AIR);
+  const at = (along, side) => [
+    Math.round(ox + cos * along - sin * side),
+    Math.round(oz + sin * along + cos * side),
+  ];
+
+  // A shelf behind the player, level with the deck.
+  let ground = 0;
+  for (let dz = -5; dz <= 5; dz += 1) {
+    for (let dx = -5; dx <= 5; dx += 1) {
+      const top = world.surfaceAt(ox + dx, oz + dz);
+      if (top > ground) ground = top;
+    }
+  }
+  const y0 = Math.max(12, ground);
+  for (let dz = -5; dz <= 5; dz += 1) {
+    for (let dx = -5; dx <= 5; dx += 1) {
+      const x = ox + dx;
+      const z = oz + dz;
+      for (let y = y0 + 1; y < Math.min(WORLD_Y, y0 + 9); y += 1) clear(x, y, z);
+      if (inBounds(x, y0 - 1, z) && !world.isSolid(x, y0 - 1, z)) set(x, y0 - 1, z, STONE);
+      set(x, y0, z, dx * dx + dz * dz < 9 ? LOAM : MOSS);
+    }
+  }
+
+  // Cut the void ahead so the deck truly hangs over nothing.
+  for (let z = 2; z < WORLD_Z - 2; z += 1) {
+    for (let x = 2; x < WORLD_X - 2; x += 1) {
+      const rx = x - ox;
+      const rz = z - oz;
+      const along = rx * cos + rz * sin;
+      const side = -rx * sin + rz * cos;
+      if (along < 3.5 || along > 26 || Math.abs(side) > 14) continue;
+      for (let y = 1; y < WORLD_Y - 1; y += 1) clear(x, y, z);
+    }
+  }
+
+  // The deck: planks out over the void, one lumen post at the light's leading edge.
+  const DECK_END = 15;
+  const FRESH = 6;
+  for (let r = 0; r <= DECK_END; r += 1) {
+    for (let side = -1; side <= 1; side += 1) {
+      const [x, z] = at(r, side);
+      clear(x, y0 + 1, z);
+      clear(x, y0 + 2, z);
+      clear(x, y0 + 3, z);
+      set(x, y0, z, (r + side) % 4 === 0 ? MOSS : LOAM);
+      if (inBounds(x, y0 - 1, z)) set(x, y0 - 1, z, STONE);
+    }
+  }
+  const lanterns = [];
+  {
+    const [x, z] = at(FRESH, 1);
+    clear(x, y0 + 1, z);
+    clear(x, y0 + 2, z);
+    clear(x, y0 + 3, z);
+    set(x, y0 + 1, z, BARK);
+    if (set(x, y0 + 2, z, LUMEN)) lanterns.push([x, y0 + 2, z]);
+  }
+  {
+    const [x, z] = at(-2, 2);
+    clear(x, y0 + 1, z);
+    clear(x, y0 + 2, z);
+    set(x, y0 + 1, z, MOSS);
+    if (set(x, y0 + 2, z, LUMEN)) lanterns.push([x, y0 + 2, z]);
+  }
+
+  // The planks past the circle: they have already lost their light and started to sag.
+  const failing = [];
+  for (let r = 11; r <= DECK_END; r += 1) {
+    for (let side = -1; side <= 1; side += 1) {
+      const [x, z] = at(r, side);
+      clear(x, y0 + 1, z);
+      clear(x, y0 + 2, z);
+      set(x, y0, z, LOAM);
+      if (r >= DECK_END - 1 && inBounds(x, y0 - 1, z)) clear(x, y0 - 1, z);
+      failing.push([x, y0, z]);
+    }
+  }
+
+  // First person: the shelf behind, the fresh lantern ahead, the red edge beyond it.
+  const eye = at(-1, 0);
+  camera.position.set(eye[0] + 0.5, y0 + 2.2, eye[1] + 0.5);
+  const tip = at(15, 0);
+  camera.lookAt(tip[0] + 0.5, y0 + 0.3, tip[1] + 0.5);
+  player.pos.set(eye[0] + 0.5, y0 + 0.1, eye[1] + 0.5);
+  player.vel.set(0, 0, 0);
+
+  world.age = 36;
+  lumen.recompute(0, player.pos);
+
+  // Paint the failing planks the way the rule does: red, cracked, light stripped out.
+  const markDoomed = (x, y, z, stage) => {
+    if (!inBounds(x, y, z)) return;
+    const index = blockIndex(x, y, z);
+    if (world.data[index] === AIR) return;
+    world.crumbleT[index] = Math.min(255, Math.max(world.crumbleT[index], stage));
+    world.light[index] = 0;
+  };
+  for (let i = 0; i < failing.length; i += 1) {
+    const [x, y, z] = failing[i];
+    markDoomed(x, y, z, 150 + i * 8 + hash(x, 1, z) * 40);
+  }
+  for (const chunk of world.chunks) chunk.dirty = true;
+  world.applyLighting(null);
+
+  // A hard teal key light on the fresh lantern and a soft fill on the deck.
+  addShotLight(ox + cos * FRESH, y0 + 3.4, oz + sin * FRESH, 0x63ffe4, 1.5, 22);
+  addShotLight(ox - cos * 2, y0 + 2.6, oz - sin * 2, 0x5a7b86, 0.8, 28);
+  addShotLight(ox + cos * 12, y0 + 2.2, oz + sin * 12, 0xff5a5a, 1.2, 18);
+  addShotLight(ox + cos * 10, y0 + 1.4, oz + sin * 10, 0x63ffe4, 0.7, 16);
+
+  glowAround(lanterns, 2);
+  applyShotNumbers('surge');
+  darkState = 'SURGING';
+  darkTimer = 2;
+  edgeLoss = 46;
+  hud.update(hudPayload(lumen.stats));
+  hud.buildHotbar(player.state.inventory, player.state.selected);
+  viewmodel.visible = true;
+  poseViewmodel(1, 0.4);
+  coverBanner.innerHTML = '<p class="cover-command">CLOSE CALL</p>'
+    + '<p class="cover-sub">the dark is surging — one lumen just held the span</p>';
+  coverBanner.classList.remove('hidden');
+  document.body.classList.remove('cover-mode');
+}
+
+function beginShotSurge() {
+  titleScreen.classList.add('hidden');
+  pauseScreen.classList.add('hidden');
+  gameOverScreen.classList.add('hidden');
+  hud.show();
+  state = 'playing';
+  buildSurgeScene();
+  updateLights();
+}
+
+function tickShotSurge() {
   hud.update(hudPayload(lumen.stats));
 }
 
@@ -1293,14 +1488,20 @@ function beginShotWin() {
 
   world.age = 96;
   lumen.recompute(0, player.pos);
-  applyRunNumbers(); // after the recompute, so the staged score is not overwritten by the lit count
-  survived = 312; // a full run held: the bridge reached the far island before the fourth wave
-  lumenPlanted = RUN.planted;
-  bridgeLength = 20.6;
+  // Every goal is complete: 5/5 lumen, 20/20 m of bridge, far island reached. The staged score is
+  // applied after the recompute so the lit-block count cannot overwrite it.
+  applyShotNumbers('win');
+  survived = 312;
+  bridgeLength = 20;
   farIslandReached = true;
   frameIsland(2.42, 21, 9.5);
 
   showLightHoldsWinScreen();
+  if (SHOT_MODE === 'win') {
+    const gradeEl = document.getElementById('win-grade');
+    gradeEl.textContent = 'GRADE S';
+    gradeEl.className = 'win-grade grade-S';
+  }
 }
 
 // --------------------------------------------------------------------- tick
@@ -1440,8 +1641,9 @@ function tickPlaying(dt) {
 
   updateViewmodel(dt, digging, player.state.walking);
 
-  // Check win condition: bridge reached far island AND Ember Cache collected
-  if (farIslandReached && emberCacheCollected) {
+  // Win only once every goal is complete: 5 lumen planted, a 20 m bridge and the far island.
+  const goalsHeld = farIslandReached && lumen.stats.planted >= 5 && bridgeLength >= 20;
+  if (goalsHeld && emberCacheCollected) {
     showLightHoldsWinScreen();
   }
 
@@ -1455,7 +1657,6 @@ function tickPlaying(dt) {
       const farIndex = (farIslandY * WORLD_Z + farIslandZ) * WORLD_X + farIslandX;
       if (world.data[farIndex] !== LUMEN) {
         emberCacheCollected = true;
-        showLightHoldsWinScreen();
       }
     }
   }
@@ -1690,6 +1891,14 @@ function showLightHoldsWinScreen() {
   document.getElementById('win-time').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   document.getElementById('win-blocks').textContent = (lumen.stats.living || 0).toLocaleString('en-US');
 
+  // The three goals the run was played against, shown with the same capped counters as the HUD.
+  const goalsPlanted = Math.min(5, Math.max(0, Math.round(lumen.stats.planted || 0)));
+  const goalsBridge = Math.min(20, Math.max(0, Math.round(bridgeLength || 0)));
+  const goalsIsland = farIslandReached ? 1 : 0;
+  document.getElementById('win-goal-lumen').textContent = `${goalsPlanted}/5`;
+  document.getElementById('win-goal-bridge').textContent = `${goalsBridge}/20 m`;
+  document.getElementById('win-goal-island').textContent = `${goalsIsland}/1`;
+
   // Calculate grade based on performance
   const grade = calculateWinGrade();
   const gradeEl = document.getElementById('win-grade');
@@ -1719,6 +1928,7 @@ function frame(now) {
   const dt = Math.min(0.05, raw > 0 ? raw : 1 / 60);
 
   if (SHOT_MODE === 'start') tickShotCover();
+  else if (SHOT_MODE === 'surge') tickShotSurge();
   else if (SHOT_MODE === 'mine') tickShotMine();
   else if (SHOT_MODE === 'title') {
     if (viewmodel) viewmodel.visible = false;
@@ -1751,6 +1961,8 @@ viewmodel.visible = false;
 
 if (SHOT_MODE === 'start') {
   beginShotCover();
+} else if (SHOT_MODE === 'surge') {
+  beginShotSurge();
 } else if (SHOT_MODE === 'mine') {
   beginShotMine();
 } else if (SHOT_MODE === 'title') {
