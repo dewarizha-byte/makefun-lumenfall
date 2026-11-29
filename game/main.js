@@ -874,6 +874,7 @@ function buildCoverScene() {
   // the deck itself. It must read as the player's path across the void, not as random rubble.
   // The bridge extends toward the far island, a luminous path through the void.
   const BRIDGE_END = 22;
+  const FAR = 21;
   const LAMPS = [6, 10, 13];
   for (let r = 4; r <= BRIDGE_END; r += 1) {
     const half = r <= 11 ? 1 : r <= 14 ? 0 : 0;
@@ -935,7 +936,6 @@ function buildCoverScene() {
   // 5. The far island: a small mound of rock adrift beyond the bridge's reach and a little
   // lower than the pad, crowned with a broken ruin and a cave door lit from inside. The reason
   // to cross — and the only thing out there in the dark. Lumen glows throughout.
-  const FAR = 21;
   const farY = y0 - 3;
   for (let along = -6; along <= 6; along += 1) {
     for (let side = -6; side <= 6; side += 1) {
