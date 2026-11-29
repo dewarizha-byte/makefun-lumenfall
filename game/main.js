@@ -81,9 +81,13 @@ const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerH
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
-// The island gets only the faintest cold sky bounce; every real light must be earned.
-const sky = new THREE.HemisphereLight(0x3a5560, 0x070a0c, 0.9);
+// The island gets a faint cold sky bounce; every real light must be earned.
+// Ambient fill raised ~40% so lit areas are readable without losing the dark mood.
+const sky = new THREE.HemisphereLight(0x3a5560, 0x070a0c, 1.25);
 scene.add(sky);
+// Soft ambient fill so shadows don't swallow the world.
+const ambientFill = new THREE.AmbientLight(0x1a2228, 0.45);
+scene.add(ambientFill);
 
 // --------------------------------------------------------------- sky & stars
 
@@ -156,7 +160,7 @@ createSky();
 
 const lightPool = [];
 for (let i = 0; i < LIGHT_POOL_SIZE; i += 1) {
-  const light = new THREE.PointLight(0x6bffd6, 0, 22, 2);
+  const light = new THREE.PointLight(0x6bffd6, 4, 22, 2);
   light.position.set(0, -100, 0);
   scene.add(light);
   lightPool.push(light);

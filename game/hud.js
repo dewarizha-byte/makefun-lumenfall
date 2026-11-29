@@ -37,6 +37,8 @@ export function createHud() {
   const toastEl = $('toast');
   const hotbarEl = $('hotbar');
   const seedValue = $('seed-value');
+  const lanternTierEl = $('lantern-tier');
+  const explorationChipEl = $('exploration-chip');
 
   let slots = [];
   let lastScore = -1;
@@ -55,8 +57,17 @@ export function createHud() {
   let lastGrown = -1;
   let toastTimer = 0;
 
-  function swatch(block) {
-    return `#${block.color.toString(16).padStart(6, '0')}`;
+  // Lantern tier and exploration hook UI elements
+  function renderLanternTier() {
+    if (!lanternTierEl) return;
+    lanternTierEl.textContent = 'LANTERN II - +25% LIGHT RADIUS'
+    lanternTierEl.classList.add('active');
+  }
+
+  function renderExplorationChip() {
+    if (!explorationChipEl) return;
+    explorationChipEl.textContent = 'EMBER CACHE ON THE FAR ISLAND';
+    explorationChipEl.classList.add('active');
   }
 
   function buildHotbar(inventory, selected) {

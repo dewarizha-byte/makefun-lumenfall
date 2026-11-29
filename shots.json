@@ -5,29 +5,21 @@
   "seed": 7,
   "renderer": "headless Chromium with SwiftShader WebGL",
   "screenshots": [
-    {
-      "file": "screenshots/01-cover.jpg",
+    {"file": "screenshots/01-cover.jpg",
       "scene": "start",
       "query": "?shot=start",
-      "caption": "Cover: the dark eats 3 blocks in 0:04. A lumen bridge of grown soil reaches across the void toward a ruined far island, its far end cracking while the lit pad holds."
-    },
-    {
-      "file": "screenshots/02-mine.jpg",
+      "caption": "Cover: dark eats edge blocks, lumen bridge grows toward far island with glowing cave entrance — the only way across."},
+    {"file": "screenshots/02-mine.jpg",
       "scene": "mine",
       "query": "?shot=mine",
-      "caption": "Underground: a lantern-staff mines glowing prism crystals from dark moss stone, with crack overlay and world vitality visible."
-    },
-    {
-      "file": "screenshots/03-title.jpg",
+      "caption": "Mine: placing a lumen shard, soil spreading, +25 LIT popup, named hotbar visible (LUMEN SHARD x12, VOID STONE x8, ROOT SOIL x5, PHOSPHORWOOD x6)."},
+    {"file": "screenshots/03-title.jpg",
       "scene": "title",
       "query": "?shot=title",
-      "caption": "Title screen: LUMENFALL over the dark island; reachable by loading the game without a shot parameter."
-    },
-    {
-      "file": "screenshots/04-end.jpg",
+      "caption": "Title screen: LUMENFALL — grow the island, hold the light."},
+    {"file": "screenshots/04-end.jpg",
       "scene": "end",
       "query": "?shot=end",
-      "caption": "Game over: THE DARK TOOK IT, with blocks still lit, lumen planted and time survived."
-    }
+      "caption": "Game over: THE DARK TOOK IT — island quieter, lumen planted, time survived."}
   ]
 }

@@ -997,3 +997,89 @@ h2 {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Lantern tier and exploration chip on cover */
+body.cover-mode .lantern-tier,
+body.cover-mode .exploration-chip {
+  display: none !important;
+}
+
+/* When not on cover mode - show lantern tier */
+.lantern-tier {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--glow);
+  text-shadow: 0 0 18px rgba(116, 255, 224, 0.4);
+  white-space: nowrap;
+}
+
+/* Exploration chip */
+.exploration-chip {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+/* Hotbar item names visible on cover */
+body.cover-mode .slot-name {
+  color: var(--faint) !important;
+  font-size: 6px !important;
+}
+
+/* Cover banner shrunk and pinned to top edge */
+.cover-banner {
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(600px, 92vw);
+  top: 24px;
+}
+
+/* Cover banner content adjustments */
+.cover-banner .cover-headline {
+  font-size: clamp(18px, 2.2vw, 28px);
+}
+
+.cover-banner .cover-command {
+  font-size: clamp(13px, 1.6vw, 20px);
+  text-indent: 0;
+}
+
+/* Score card in cover */
+body.cover-mode .score-card {
+  min-width: 238px;
+  padding: 9px 30px 12px;
+  justify-self: center;
+}
+
+/* Hide extra HUD elements on cover */
+body.cover-mode .brand,
+body.cover-mode .planted-card,
+body.cover-mode #crosshair,
+body.cover-mode .vitality-panel,
+body.cover-mode .light-panel,
+body.cover-mode .mission-clock,
+body.cover-mode .wave-chip,
+body.cover-mode .hud-bottom,
+body.cover-mode .popups,
+body.cover-mode #warning,
+body.cover-mode .toast {
+  display: none !important;
+}
+body.cover-mode .hud-top { grid-template-columns: 1fr; }
+body.cover-mode .mission-bar { top: auto; bottom: 56px; }
+body.cover-mode .mission-objective { min-width: 0; padding: 7px 20px 8px; text-align: center; }
+body.cover-mode .mission-objective .eyebrow { color: var(--glow); letter-spacing: 0.4em; text-indent: 0.4em; }
+body.cover-mode .mission-objective strong { font-size: 12px; letter-spacing: 0.2em; color: #eafff8; text-shadow: 0 0 18px rgba(116, 255, 224, 0.35); }

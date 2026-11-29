@@ -72,10 +72,25 @@ export const BLOCKS = [
     id: BARK, name: 'Phosphorwood', color: 0x46382f, solid: true, glow: false,
     drop: BARK, light: 0, hardness: 0.36, dust: 0x5c4a3b,
   },
+  {
+    // Void stone: dark fissure rock that the darkness has claimed.
+    id: VOID_STONE, name: 'Void Stone', color: 0x2a3a4a, solid: true, glow: false,
+    drop: VOID_STONE, light: 0, hardness: 0.28, dust: 0x1a2a3a,
+  },
+  {
+    // Root soil: rich dark earth infused with lumen root tendrils.
+    id: ROOT_SOIL, name: 'Root Soil', color: 0x4a5a3c, solid: true, glow: false,
+    drop: ROOT_SOIL, light: 0, hardness: 0.18, dust: 0x5a6a4a,
+  },
+  {
+    // Phosphorwood: glowing burnt wood that holds light longer.
+    id: PHOSPHORWOOD, name: 'Phosphorwood', color: 0x5b3a2f, solid: true, glow: false,
+    drop: PHOSPHORWOOD, light: 0, hardness: 0.32, dust: 0x6b4a3b,
+  },
 ];
 
 /** Blocks the pouch can hold, in hotbar order. */
-export const HOTBAR = [LOAM, STONE, BARK, MOSS, LUMEN];
+export const HOTBAR = [LOAM, STONE, BARK, MOSS, LUMEN, VOID_STONE, ROOT_SOIL, PHOSPHORWOOD];
 
 export function blockOf(id) {
   return BLOCKS[id] || BLOCKS[AIR];
