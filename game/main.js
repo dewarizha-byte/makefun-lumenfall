@@ -1753,3 +1753,4 @@ if (SHOT_MODE === 'start') {
 }
 
 requestAnimationFrame(frame);
+}
