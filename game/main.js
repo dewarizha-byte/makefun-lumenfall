@@ -957,6 +957,7 @@ function buildCoverScene() {
     }
   }
   // Additional glow: a ring of lumen around the far island's crown for a visible landmark.
+  const [tx, tz] = at(FAR + 2, -3);
   for (let i = 0; i < 8; i += 1) {
     const a = (i / 8) * TAU;
     const r = 2; // close to crown
@@ -980,7 +981,6 @@ function buildCoverScene() {
   }
 
   // A broken watchtower behind the gate, one beacon still burning at its crown.
-  const [tx, tz] = at(FAR + 2, -3);
   let towerBase = world.surfaceAt(tx, tz);
   for (let y = 1; y <= 6; y += 1) set(tx, towerBase + y, tz, y === 6 ? LUMEN : DEEPSTONE);
   ring.push([tx, towerBase + 6, tz]);
