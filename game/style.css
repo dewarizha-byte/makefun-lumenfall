@@ -1033,7 +1033,12 @@ body.cover-mode .exploration-chip {
   white-space: nowrap;
 }
 
-/* Hotbar item names visible on cover */
+/* Hotbar visible on cover - show the named hotbar with counts */
+body.cover-mode .hud-bottom {
+  display: flex !important;
+  bottom: 24px !important;
+}
+
 body.cover-mode .slot-name {
   color: var(--faint) !important;
   font-size: 6px !important;

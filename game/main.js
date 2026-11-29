@@ -995,10 +995,14 @@ function buildCoverScene() {
   player.pos.set(ox, y0 + 0.95, oz);
   player.vel.set(0, 0, 0);
 
-  // Pick the far island and its lit cave mouth out of the black with two staged lights.
+  // Pick the far island and its lit cave mouth out of the black with staged lights.
   const [caveX, caveZ] = at(FAR - 3, 0);
-  addShotLight(caveX + 0.5, farY + 2.1, caveZ + 0.5, 0x63ffe4, 2.4, 28);
-  addShotLight(tx + 0.5, towerBase + 6.2, tz + 0.5, 0x8fffe8, 1.2, 16);
+  addShotLight(caveX + 0.5, farY + 2.1, caveZ + 0.5, 0x63ffe4, 3.2, 28);
+  addShotLight(tx + 0.5, towerBase + 6.2, tz + 0.5, 0x8fffe8, 1.6, 16);
+  // Rim fill: soft ambient boost so the near island and bridge read clearly.
+  addShotLight(ox, y0 + 1, oz, 0x1a2228, 0.35, 64);
+  addShotLight(ox - 5 * cos, y0 + 1, oz - 5 * sin, 0x1a2228, 0.25, 48);
+  addShotLight(ox + 5 * cos, y0 + 1, oz + 5 * sin, 0x1a2228, 0.25, 48);
 
   // One grown-light tick: planted crystals root new soil, the twist made literal.
   lumen.recompute(11, player.pos);
