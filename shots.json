@@ -6,28 +6,28 @@
   "renderer": "headless Chromium with SwiftShader WebGL",
   "screenshots": [
     {
-      "file": "screenshots/1-start.jpg",
+      "file": "screenshots/01-cover.jpg",
       "scene": "start",
       "query": "?shot=start",
-      "caption": "Title screen: LUMENFALL over the dark island."
+      "caption": "Cover: the dark eats 3 blocks in 0:04. A lumen ring holds a floating outpost while its half-built causeway cracks and falls into the void."
     },
     {
-      "file": "screenshots/2-play.jpg",
-      "scene": "play",
-      "query": "?shot=play",
-      "caption": "Gameplay: a planted lumen trail cutting through the permanent dark."
+      "file": "screenshots/02-mine.jpg",
+      "scene": "mine",
+      "query": "?shot=mine",
+      "caption": "Underground: mining a lumen crystal out of a cave wall, crack overlay and pickaxe mid-swing, with the dark-wave countdown running."
     },
     {
-      "file": "screenshots/3-build.jpg",
-      "scene": "build",
-      "query": "?shot=build",
-      "caption": "A player-built lumen outpost, with 11 planted crystals holding back the dark."
+      "file": "screenshots/03-title.jpg",
+      "scene": "title",
+      "query": "?shot=title",
+      "caption": "Title screen: LUMENFALL over the dark island; reachable by loading the game without a shot parameter."
     },
     {
-      "file": "screenshots/4-end.jpg",
+      "file": "screenshots/04-end.jpg",
       "scene": "end",
       "query": "?shot=end",
-      "caption": "Game over: THE DARK TOOK IT, with the run's lit blocks, planted lumen and time."
+      "caption": "Game over: THE DARK TOOK IT, with blocks still lit, lumen planted and time survived."
     }
   ]
 }

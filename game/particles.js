@@ -31,6 +31,7 @@ export function createParticles(scene) {
   const baseColors = new Float32Array(MAX_PARTICLES * 3);
   const lives = new Float32Array(MAX_PARTICLES);
   const maxLives = new Float32Array(MAX_PARTICLES);
+  const gravity = new Float32Array(MAX_PARTICLES);
   let cursor = 0;
 
   for (let i = 0; i < MAX_PARTICLES; i += 1) positions[i * 3 + 1] = -999;
@@ -57,9 +58,10 @@ export function createParticles(scene) {
 
   const tint = new THREE.Color();
 
-  function spawn(x, y, z, color, speed, spread, life, upward) {
+  function spawn(x, y, z, color, speed, spread, life, upward, pull) {
     const index = cursor;
     cursor = (cursor + 1) % MAX_PARTICLES;
+    gravity[index] = pull === undefined ? 13 : pull;
     const p = index * 3;
     positions[p] = x + (Math.random() - 0.5) * spread;
     positions[p + 1] = y + (Math.random() - 0.5) * spread;
@@ -96,6 +98,11 @@ export function createParticles(scene) {
     spawn(x, y, z, color, 0.5, 0.65, 0.5 + Math.random() * 0.3, 0.16);
   }
 
+  /** A slow, rising lumen mote — light giving itself away to the air. */
+  function glow(x, y, z, color) {
+    spawn(x, y, z, color || 0x74ffe0, 0.32, 0.75, 1.2 + Math.random() * 1.7, 0.18, -1.1);
+  }
+
   function update(dt) {
     const positionAttr = geometry.attributes.position;
     const colorAttr = geometry.attributes.color;
@@ -107,7 +114,7 @@ export function createParticles(scene) {
         positions[p + 1] = -999;
         continue;
       }
-      velocities[p + 1] -= 13 * dt;
+      velocities[p + 1] -= gravity[i] * dt;
       positions[p] += velocities[p] * dt;
       positions[p + 1] += velocities[p + 1] * dt;
       positions[p + 2] += velocities[p + 2] * dt;
@@ -120,5 +127,5 @@ export function createParticles(scene) {
     colorAttr.needsUpdate = true;
   }
 
-  return { burst, crack, update };
+  return { burst, crack, glow, update };
 }

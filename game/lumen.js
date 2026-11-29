@@ -10,7 +10,8 @@
 // keeps feeding it light.
 
 import {
-  AIR, LUMEN, MAX_LIGHT, LIGHT_ALIVE, DARK_GRACE_LIT, DARK_GRACE_DARK,
+  AIR, MOSS, LOAM, LUMEN, MAX_LIGHT, LIGHT_ALIVE, DARK_GRACE_LIT, DARK_GRACE_DARK,
+  isSolid,
 } from './blocks.js';
 import { WORLD_X, WORLD_Y, WORLD_Z, CHUNK, CHUNKS_X } from './world.js';
 
@@ -36,12 +37,23 @@ const MAX_CRUMBLES_PER_TICK = 110;
 const MAX_CRACKS_PER_TICK = 14;
 /** Extra, hashed seconds on an unlit block's first grace. */
 const GRACE_STAGGER = 46;
+/** A planted lumen (or a soil block it grew) pushes out one new block this often. */
+const GROWTH_EVERY = 11;
+/** How far a planted crystal's soil can spread in total, so growth stays a slow argument. */
+const MAX_GROWN = 120;
+/** At most this many growths are committed per light tick. */
+const MAX_GROWTH_PER_TICK = 2;
 
 export function createLumen(world) {
   const natural = new Set(world.naturalLumen);
   const buckets = [];
   for (let level = 0; level <= MAX_LIGHT; level += 1) buckets.push([]);
   const crumbleList = [];
+  // Soil grown from planted lumen. Each grown block is a new growth source, so the lit edge of
+  // the island slowly walks outward — the only thing in the game that adds ground.
+  const grownCells = new Set();
+  const growthTimers = new Map();
+  let growthSequence = 0;
   const prevLight = new Uint8Array(VOLUME);
   const changedChunks = new Set();
 
@@ -52,6 +64,7 @@ export function createLumen(world) {
     vitality: 0,
     lumen: 0,
     planted: 0,
+    grown: 0,
     lightAtPlayer: 0,
     coreRatio: 1,
     naturalPower: MAX_LIGHT,
@@ -68,6 +81,53 @@ export function createLumen(world) {
     const x = index % SX;
     const z = Math.floor(index / SX) % SZ;
     return Math.floor(z / CHUNK) * CHUNKS_X + Math.floor(x / CHUNK);
+  }
+
+  /** Find one air cell beside a growth source and turn it into new soil. */
+  function growFrom(index, playerPos) {
+    const x = index % SX;
+    const z = Math.floor(index / SX) % SZ;
+    const y = Math.floor(index / PLANE);
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const offset = growthSequence % 4;
+    growthSequence += 1;
+
+    for (let d = 0; d < 4; d += 1) {
+      const [dx, dz] = dirs[(d + offset) % 4];
+      for (let dy = 0; dy >= -1; dy -= 1) {
+        const nx = x + dx;
+        const ny = y + dy;
+        const nz = z + dz;
+        if (nx < 0 || nx >= SX || nz < 0 || nz >= SZ || ny < 1 || ny >= SY - 1) continue;
+        const target = (ny * SZ + nz) * SX + nx;
+        if (world.data[target] !== AIR) continue;
+        if (world.core.has(target)) continue;
+        if (playerPos) {
+          const px = playerPos.x - (nx + 0.5);
+          const pz = playerPos.z - (nz + 0.5);
+          const py = playerPos.y + 0.9 - (ny + 0.5);
+          if (px * px + pz * pz < 1.4 && Math.abs(py) < 1.7) continue;
+        }
+        // New soil must touch something solid, so growth creeps along the island rather than
+        // appearing in mid-air.
+        let supported = false;
+        if (nx > 0 && isSolid(world.get(nx - 1, ny, nz))) supported = true;
+        if (!supported && nx < SX - 1 && isSolid(world.get(nx + 1, ny, nz))) supported = true;
+        if (!supported && nz > 0 && isSolid(world.get(nx, ny, nz - 1))) supported = true;
+        if (!supported && nz < SZ - 1 && isSolid(world.get(nx, ny, nz + 1))) supported = true;
+        if (!supported && isSolid(world.get(nx, ny - 1, nz))) supported = true;
+        if (!supported) continue;
+
+        // A grown block with open sky above becomes mossy; buried growth stays loam.
+        const id = world.get(nx, ny + 1, nz) === AIR ? MOSS : LOAM;
+        if (!world.setBlock(nx, ny, nz, id)) continue;
+        grownCells.add(target);
+        growthTimers.set(target, 0);
+        if (typeof world.onGrow === 'function') world.onGrow(nx, ny, nz, id);
+        return true;
+      }
+    }
+    return false;
   }
 
   function relax(index, level) {
@@ -217,6 +277,35 @@ export function createLumen(world) {
       if (typeof world.onCrumble === 'function') world.onCrumble(x, y, z, id);
     }
 
+    // Growth: planted lumen roots outward into the void, and every new soil block can root again.
+    // Nothing else in LUMENFALL adds ground, so this is the only way the island grows.
+    for (const index of grownCells) {
+      const grownId = data[index];
+      if (grownId !== MOSS && grownId !== LOAM) {
+        grownCells.delete(index);
+        growthTimers.delete(index);
+      }
+    }
+    const sources = [];
+    for (let i = 0; i < world.lumenCells.length; i += 1) {
+      const index = world.lumenCells[i];
+      if (!natural.has(index)) sources.push(index);
+    }
+    for (const index of grownCells) sources.push(index);
+    let growths = 0;
+    for (let s = 0; s < sources.length && growths < MAX_GROWTH_PER_TICK; s += 1) {
+      const index = sources[s];
+      if (light[index] < LIGHT_ALIVE) continue;
+      const waited = (growthTimers.get(index) || 0) + elapsed;
+      if (waited < GROWTH_EVERY) {
+        growthTimers.set(index, waited);
+        continue;
+      }
+      growthTimers.set(index, 0);
+      if (grownCells.size >= MAX_GROWN) continue;
+      if (growFrom(index, playerPos)) growths += 1;
+    }
+
     // Light actually reaching the player's head, for the HUD meter.
     let playerLight = 0;
     if (playerPos) {
@@ -238,7 +327,8 @@ export function createLumen(world) {
     stats.vitality = world.totalBlocks > 0 ? Math.min(1, living / world.totalBlocks) : 0;
     stats.lumen = lumenCount;
     stats.planted = plantedCount;
-    stats.score = living + plantedCount * 40;
+    stats.grown = grownCells.size;
+    stats.score = living + plantedCount * 40 + grownCells.size * 15;
     stats.lightAtPlayer = playerLight;
     stats.naturalPower = power;
     stats.coreRatio = world.coreTotal > 0 ? world.core.size / world.coreTotal : 1;

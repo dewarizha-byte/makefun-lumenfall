@@ -1,18 +1,25 @@
 // The HUD.
 //
 // Score, planted lumen, world vitality, the shrine core's health, the light reaching the player,
-// the hotbar, the warning line and the toast. Every element already exists in index.html; this
-// module only writes text, widths and class names.
+// the hotbar, the objective and dark-wave countdown, the warning line, the toast and the floating
+// score popups. Every element already exists in index.html; this module only writes text and
+// classes.
 
 import { BLOCKS, HOTBAR, MAX_LIGHT } from './blocks.js';
 
 const $ = (id) => document.getElementById(id);
+
+function clock(seconds) {
+  const total = Math.max(0, Math.ceil(seconds || 0));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
 
 export function createHud() {
   const hud = $('hud');
   const vignette = $('vignette');
   const scoreValue = $('score-value');
   const plantedValue = $('planted-value');
+  const plantedNote = $('planted-note');
   const vitalityValue = $('vitality-value');
   const vitalityFill = $('vitality-fill');
   const vitalityNote = $('vitality-note');
@@ -21,6 +28,11 @@ export function createHud() {
   const lightValue = $('light-value');
   const lightFill = $('light-fill');
   const lightHint = $('light-hint');
+  const objectiveText = $('objective-text');
+  const waveClockEl = $('wave-clock');
+  const waveClockBox = waveClockEl.parentElement;
+  const waveValue = $('wave-value');
+  const popupsEl = $('popups');
   const warning = $('warning');
   const toastEl = $('toast');
   const hotbarEl = $('hotbar');
@@ -37,6 +49,10 @@ export function createHud() {
   let lastSelected = -1;
   let lastCounts = [];
   let lastVitalityTier = -1;
+  let lastObjective = '';
+  let lastClock = '';
+  let lastWave = -1;
+  let lastGrown = -1;
   let toastTimer = 0;
 
   function swatch(block) {
@@ -96,6 +112,37 @@ export function createHud() {
     if (data.lumen !== lastLumen) {
       // The hotbar carries the pouch count; nothing else needs it, but the diff keeps calls cheap.
       lastLumen = data.lumen;
+    }
+
+    const planted = data.planted || 0;
+    const objective = planted >= 5
+      ? `BEACONS LIT — ${planted} · HOLD THE LINE`
+      : `LIGHT 5 BEACONS — ${planted}/5`;
+    if (objective !== lastObjective) {
+      objectiveText.textContent = objective;
+      objectiveText.classList.toggle('done', planted >= 5);
+      lastObjective = objective;
+    }
+
+    if (data.waveClock !== undefined) {
+      const label = clock(data.waveClock);
+      if (label !== lastClock) {
+        waveClockEl.textContent = label;
+        waveClockBox.classList.toggle('low', data.waveClock <= 10);
+        lastClock = label;
+      }
+    }
+    if (data.wave !== undefined && data.wave !== lastWave) {
+      waveValue.textContent = String(data.wave);
+      lastWave = data.wave;
+    }
+
+    const grown = data.grown || 0;
+    if (grown !== lastGrown) {
+      plantedNote.textContent = grown > 0
+        ? `${grown} new soil grown`
+        : 'each one grows new soil';
+      lastGrown = grown;
     }
 
     const light = data.light || 0;
@@ -164,6 +211,21 @@ export function createHud() {
     toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 2200);
   }
 
+  /**
+   * A floating score line. On a staged screenshot the element must stay put, so the timeout is
+   * skipped while the page is in shot mode.
+   */
+  function popup(message, tone) {
+    const el = document.createElement('div');
+    el.className = `popup ${tone || 'lit'}`;
+    el.textContent = message;
+    el.style.setProperty('--x', `${Math.round((Math.random() - 0.5) * 130)}px`);
+    el.style.setProperty('--y', `${Math.round((Math.random() - 0.5) * 56)}px`);
+    popupsEl.append(el);
+    if (document.body.classList.contains('shot-mode')) return;
+    window.setTimeout(() => el.remove(), 1600);
+  }
+
   function setSeed(seed) {
     seedValue.textContent = String(seed);
   }
@@ -180,6 +242,7 @@ export function createHud() {
     update,
     buildHotbar,
     toast,
+    popup,
     setSeed,
     setGameOverStats,
     show() {

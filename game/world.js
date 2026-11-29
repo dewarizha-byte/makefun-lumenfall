@@ -10,6 +10,7 @@
 
 import {
   AIR, MOSS, LOAM, STONE, DEEPSTONE, LUMEN, BARK, BLOCKS, MAX_LIGHT, isSolid,
+  makeBlockTexture,
 } from './blocks.js';
 
 const THREE = window.THREE;
@@ -107,48 +108,55 @@ function makeGlowTexture() {
 }
 
 function makeCrackTexture() {
+  // A 16x16 pixel-art fracture so the mining overlay reads like the blocks it covers.
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
+  canvas.width = 16;
+  canvas.height = 16;
   const ctx = canvas.getContext('2d');
   const rng = mulberry32(0xc0ffee);
-  ctx.clearRect(0, 0, 64, 64);
-  ctx.lineCap = 'round';
+  ctx.clearRect(0, 0, 16, 16);
 
-  for (let branch = 0; branch < 6; branch += 1) {
-    let x = 32 + (rng() - 0.5) * 12;
-    let y = 32 + (rng() - 0.5) * 12;
+  for (let branch = 0; branch < 5; branch += 1) {
+    let x = 8;
+    let y = 8;
     let angle = rng() * TAU;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
     const steps = 3 + Math.floor(rng() * 3);
     for (let step = 0; step < steps; step += 1) {
-      angle += (rng() - 0.5) * 1.5;
-      x = clamp(x + Math.cos(angle) * (7 + rng() * 6), 2, 62);
-      y = clamp(y + Math.sin(angle) * (7 + rng() * 6), 2, 62);
-      ctx.lineTo(x, y);
+      angle += (rng() - 0.5) * 1.7;
+      const nx = clamp(Math.round(x + Math.cos(angle) * (1 + rng() * 2)), 1, 14);
+      const ny = clamp(Math.round(y + Math.sin(angle) * (1 + rng() * 2)), 1, 14);
+      // A dark fracture with a hot inner line: decay must still read on unlit rock.
+      ctx.fillStyle = 'rgba(3, 2, 6, 0.9)';
+      ctx.fillRect(nx, ny, 2, 2);
+      ctx.fillStyle = 'rgba(255, 150, 86, 0.92)';
+      ctx.fillRect(nx, ny, 1, 1);
+      ctx.fillStyle = 'rgba(255, 214, 168, 0.7)';
+      ctx.fillRect(nx, ny - 1, 1, 1);
+      x = nx;
+      y = ny;
     }
-    ctx.strokeStyle = 'rgba(7, 4, 9, 0.92)';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 116, 92, 0.16)';
-    ctx.lineWidth = 0.6;
-    ctx.stroke();
   }
 
   const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
   texture.needsUpdate = true;
   return texture;
 }
 
-function makeSolidMaterial(glow) {
+function makeSolidMaterial(glow, map) {
   // This Three build only applies InstancedMesh colours when vertexColors is on, so the shared box
   // geometry below carries a white vertex-colour attribute for the instance colour to multiply.
   if (glow) {
     // Lumen crystals do not depend on the light field; they are the light field.
-    return new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: true });
+    return new THREE.MeshBasicMaterial({
+      color: 0xffffff, map, vertexColors: true, fog: true,
+    });
   }
-  return new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, fog: true });
+  return new THREE.MeshLambertMaterial({
+    color: 0xffffff, map, vertexColors: true, fog: true,
+  });
 }
 
 /**
@@ -169,9 +177,15 @@ export function createWorld(seed) {
   const tmpColor = new THREE.Color();
   const decayColor = new THREE.Color(0x3a0a12);
 
+  // Six material slots per block, one per BoxGeometry face, each with its own pixel-art map.
   const materials = new Map();
   for (const block of BLOCKS) {
-    if (block.id !== AIR) materials.set(block.id, makeSolidMaterial(block.glow));
+    if (block.id === AIR) continue;
+    const faces = [];
+    for (let face = 0; face < 6; face += 1) {
+      faces.push(makeSolidMaterial(block.glow, makeBlockTexture(block.id, face)));
+    }
+    materials.set(block.id, faces);
   }
 
   const glowTexture = makeGlowTexture();
@@ -222,6 +236,7 @@ export function createWorld(seed) {
     onLightChanged: null,
     onCrack: null,
     onCrumble: null,
+    onGrow: null,
   };
 
   world.group.add(world.glowGroup);
@@ -619,7 +634,10 @@ export function createWorld(seed) {
   }
 
   function decayStage(index, id) {
-    if (BLOCKS[id].glow) return 0;
+    // Crystals never decay on their own, but they do crack while the pickaxe is in them.
+    if (BLOCKS[id].glow) {
+      return world.mining.index === index ? Math.min(1, world.mining.progress * 0.85) : 0;
+    }
     let stage = crumbleT[index] / 255;
     if (world.mining.index === index) stage = Math.max(stage, world.mining.progress * 0.85);
     return Math.min(1, stage);
@@ -879,7 +897,11 @@ export function createWorld(seed) {
       }
     }
     for (const child of Array.from(world.group.children)) world.group.remove(child);
-    for (const material of materials.values()) material.dispose();
+    // Face textures are cached per block id and reused by the next island, so only the
+    // materials are disposed here.
+    for (const faces of materials.values()) {
+      for (const material of faces) material.dispose();
+    }
     for (const sprite of glowSprites) sprite.material.dispose();
     boxGeometry.dispose();
     glowTexture.dispose();

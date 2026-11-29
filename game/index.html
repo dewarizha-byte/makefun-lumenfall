@@ -40,12 +40,26 @@
       <div class="planted-text">
         <span class="eyebrow">LUMEN PLANTED</span>
         <strong id="planted-value">0</strong>
-        <span class="tiny">alive, not grown</span>
+        <span class="tiny" id="planted-note">each one grows new soil</span>
       </div>
     </div>
   </header>
 
+  <div class="mission-bar">
+    <div class="mission-objective">
+      <span class="eyebrow">OBJECTIVE</span>
+      <strong id="objective-text">LIGHT 5 BEACONS — 0/5</strong>
+    </div>
+    <div class="mission-clock">
+      <span class="eyebrow">NEXT DARK WAVE</span>
+      <strong id="wave-clock">0:42</strong>
+    </div>
+    <div class="wave-chip"><span>WAVE</span><strong id="wave-value">1</strong></div>
+  </div>
+
   <div id="crosshair" aria-hidden="true"><i></i><i></i></div>
+
+  <div id="popups" class="popups" aria-hidden="true"></div>
 
   <section class="panel vitality-panel" aria-label="world vitality and spawn core health">
     <div class="panel-row">
@@ -79,6 +93,13 @@
     <p class="keys">WASD move · SPACE jump · SHIFT sprint · LMB mine · RMB place · 1–5 select · WHEEL cycle · ESC pause</p>
   </footer>
 </main>
+
+<div id="cover-banner" class="cover-banner hidden" aria-hidden="true">
+  <p class="cover-kicker">LUMENFALL · PERMANENT DARK</p>
+  <p class="cover-headline">THE DARK EATS <em>3 BLOCKS</em> IN 0:04</p>
+  <p class="cover-command">PLANT LUMEN TO HOLD</p>
+  <p class="cover-sub">Every crystal roots new soil into the void — the only ground that grows.</p>
+</div>
 
 <section id="title-screen" class="screen title-screen">
   <canvas class="fog-canvas" aria-hidden="true"></canvas>
