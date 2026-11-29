@@ -9,6 +9,10 @@ import { BLOCKS, HOTBAR, MAX_LIGHT } from './blocks.js';
 
 const $ = (id) => document.getElementById(id);
 
+function swatch(block) {
+  return '#' + block.color.toString(16).padStart(6, '0');
+}
+
 function clock(seconds) {
   const total = Math.max(0, Math.ceil(seconds || 0));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
