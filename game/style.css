@@ -271,6 +271,85 @@ body.shot-mode *::after {
 .vitality-panel { top: 104px; }
 .light-panel { bottom: 86px; }
 
+/* The left column stacks: vitality, then the goals below it. The dark panel is the right column,
+   so it needs left:auto — a plain .panel would otherwise sit on top of the goals. */
+.goal-checklist { top: 220px; }
+
+.goal-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.goal-item .progress {
+  margin-left: auto;
+  font-family: var(--mono);
+  color: var(--ink);
+}
+
+.goal-item .checkmark {
+  color: var(--glow);
+  opacity: 0;
+}
+
+.goal-item.done { color: var(--ink); }
+
+.goal-item.done .checkmark {
+  opacity: 1;
+  text-shadow: 0 0 12px var(--glow-soft);
+}
+
+.dark-status {
+  top: 104px;
+  left: auto;
+  right: 20px;
+  width: 180px;
+}
+
+.dark-state {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  color: var(--glow);
+}
+
+.dark-status.warning .dark-state { color: var(--amber); }
+.dark-status.surging .dark-state { color: var(--danger); }
+
+.dark-countdown {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: var(--dim);
+}
+
+.dark-progress {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.dark-progress-value {
+  font-family: var(--mono);
+  color: var(--ink);
+}
+
 .panel-row {
   display: flex;
   justify-content: space-between;
@@ -952,6 +1031,65 @@ h2 {
 
 .gameover-screen .cta:hover { box-shadow: 0 0 48px rgba(255, 107, 138, 0.48), inset 0 -2px 0 rgba(0, 0, 0, 0.2); }
 
+/* The win screen mirrors the loss screen's layout in the light palette. */
+
+.win-screen {
+  background: radial-gradient(ellipse at 50% 40%, rgba(4, 17, 15, 0.52) 0%, rgba(2, 8, 9, 0.9) 58%, rgba(1, 4, 5, 0.98) 100%);
+}
+
+.win-title {
+  margin: 16px 0 18px;
+  font-size: clamp(42px, 7.4vw, 86px);
+  font-weight: 300;
+  line-height: 0.96;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  color: #e6fffa;
+  text-shadow: 0 0 44px rgba(116, 255, 224, 0.35);
+}
+
+.win-screen .eyebrow { color: var(--glow); }
+
+.win-screen .stat {
+  background: linear-gradient(180deg, rgba(6, 19, 17, 0.84), rgba(3, 9, 9, 0.82));
+  border-color: rgba(116, 255, 224, 0.18);
+  border-top-color: rgba(116, 255, 224, 0.55);
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.4), inset 0 0 22px rgba(116, 255, 224, 0.03);
+}
+
+.win-screen .stat strong {
+  color: #e6fffa;
+  text-shadow: 0 0 20px rgba(116, 255, 224, 0.28);
+}
+
+.win-grade {
+  display: inline-block;
+  margin: 0 0 26px;
+  padding: 7px 24px 8px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  color: #04140f;
+  background: linear-gradient(180deg, #ddfff7, #74ffe0 60%, #34c4a8);
+  border-radius: 2px;
+  box-shadow: 0 0 34px rgba(116, 255, 224, 0.32);
+}
+
+.win-grade.grade-A { background: linear-gradient(180deg, #eafff9, #b7f7e9 60%, #6fd8c2); }
+.win-grade.grade-B { background: linear-gradient(180deg, #f2fffb, #d6f3ec 60%, #a8d8cf); }
+.win-grade.grade-C { background: linear-gradient(180deg, #f7fffd, #e4f1ee 60%, #c3d6d2); }
+
+.win-screen .cta {
+  color: #04140f;
+  background: linear-gradient(180deg, #ddfff7, #74ffe0 55%, #2fbfa4);
+  border-color: #e6fffa;
+  box-shadow: 0 0 34px rgba(116, 255, 224, 0.34), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+}
+
+.win-screen .cta:hover { box-shadow: 0 0 48px rgba(116, 255, 224, 0.48), inset 0 -2px 0 rgba(0, 0, 0, 0.2); }
+
 .pause-screen {
   background: radial-gradient(ellipse at 50% 44%, rgba(3, 12, 13, 0.72) 0%, rgba(2, 6, 8, 0.94) 62%, rgba(1, 3, 5, 0.99) 100%);
 }
@@ -971,6 +1109,7 @@ h2 {
   .planted-card strong { font-size: 20px; }
   .panel { width: 196px; }
   .vitality-panel { top: 92px; }
+  .goal-checklist { top: 220px; }
   .light-panel { bottom: 76px; }
 }
 

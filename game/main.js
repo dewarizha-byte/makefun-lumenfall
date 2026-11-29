@@ -39,7 +39,7 @@ const EMERGENT_CACHE_REWARD = 'EMBER CACHE';
 const params = new URLSearchParams(window.location.search);
 const SHOT_PARAM = params.get('shot');
 const SHOT_MODE = SHOT_PARAM === 'start' || SHOT_PARAM === 'mine'
-  || SHOT_PARAM === 'title' || SHOT_PARAM === 'end'
+  || SHOT_PARAM === 'title' || SHOT_PARAM === 'end' || SHOT_PARAM === 'win'
   ? SHOT_PARAM
   : null;
 if (SHOT_MODE) document.body.classList.add('shot-mode');
@@ -357,6 +357,7 @@ const hud = createHud();
 const titleScreen = document.getElementById('title-screen');
 const pauseScreen = document.getElementById('pause-screen');
 const gameOverScreen = document.getElementById('gameover-screen');
+const winScreen = document.getElementById('win-screen');
 const coverBanner = document.getElementById('cover-banner');
 
 let state = 'boot';
@@ -664,6 +665,11 @@ function restart() {
 document.getElementById('play-button').addEventListener('click', beginPlay);
 document.getElementById('resume-button').addEventListener('click', resume);
 document.getElementById('restart-button').addEventListener('click', restart);
+document.getElementById('win-restart-button').addEventListener('click', () => {
+  winScreen.classList.add('hidden');
+  document.body.classList.remove('win-mode');
+  restart();
+});
 
 canvas.addEventListener('click', () => {
   if (state === 'playing' && !input.isLocked()) lockPointer();
@@ -1274,6 +1280,29 @@ function beginShotEnd() {
   gameOverScreen.classList.remove('hidden');
 }
 
+// ----------------------------------------------------------------- win: ?shot=win
+
+/** The same island the shot run just saved, seen from the win screen. */
+function beginShotWin() {
+  titleScreen.classList.add('hidden');
+  pauseScreen.classList.add('hidden');
+  gameOverScreen.classList.add('hidden');
+  coverBanner.classList.add('hidden');
+  hud.hide();
+  viewmodel.visible = false;
+
+  world.age = 96;
+  lumen.recompute(0, player.pos);
+  applyRunNumbers(); // after the recompute, so the staged score is not overwritten by the lit count
+  survived = 312; // a full run held: the bridge reached the far island before the fourth wave
+  lumenPlanted = RUN.planted;
+  bridgeLength = 20.6;
+  farIslandReached = true;
+  frameIsland(2.42, 21, 9.5);
+
+  showLightHoldsWinScreen();
+}
+
 // --------------------------------------------------------------------- tick
 
 function tickPlaying(dt) {
@@ -1648,48 +1677,28 @@ function addEventCallout(message, tone) {
 }
 
 function showLightHoldsWinScreen() {
+  if (state === 'win') return;
   // Stop game loop updates for gameplay
   state = 'win';
+  input.clear();
+  highlight.visible = false;
+  viewmodel.visible = false;
+
+  // The run's own numbers: score, time held, and the blocks the glow still owns.
+  const seconds = Math.max(0, Math.floor(survived));
+  document.getElementById('win-score').textContent = Math.round(lumen.stats.score || 0).toLocaleString('en-US');
+  document.getElementById('win-time').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  document.getElementById('win-blocks').textContent = (lumen.stats.living || 0).toLocaleString('en-US');
 
   // Calculate grade based on performance
   const grade = calculateWinGrade();
+  const gradeEl = document.getElementById('win-grade');
+  gradeEl.textContent = `GRADE ${grade}`;
+  gradeEl.className = `win-grade grade-${grade}`;
 
-  // Show win screen
-  const winScreen = document.createElement('div');
-  winScreen.id = 'win-screen';
-  winScreen.className = 'screen win-screen';
-  winScreen.innerHTML = `
-    <div class="screen-inner">
-      <p class="eyebrow">THE LIGHT HOLDS</p>
-      <h1>VICTORY</h1>
-      <div class="stats-grid">
-        <div class="stat">
-          <span class="eyebrow">BLOCKS SAVED</span>
-          <strong>${lumen.stats.living}</strong>
-        </div>
-        <div class="stat">
-          <span class="eyebrow">TIME SURVIVED</span>
-          <strong>${Math.floor(survived / 60)}:${String(survived % 60).padStart(2, '0')}</strong>
-        </div>
-        <div class="stat">
-          <span class="eyebrow">LUMEN PLANTED</span>
-          <strong>${lumenPlanted}</strong>
-        </div>
-      </div>
-      <div class="grade-${grade}">GRADE ${grade}</div>
-      <button id="play-again-button" class="cta">PLAY AGAIN</button>
-    </div>
-  `;
-  document.body.appendChild(winScreen);
+  hud.hide();
+  winScreen.classList.remove('hidden');
   document.body.classList.add('win-mode');
-
-  // Handle play again
-  document.getElementById('play-again-button').addEventListener('click', () => {
-    restart();
-    const winScreen = document.getElementById('win-screen');
-    if (winScreen) winScreen.remove();
-    document.body.classList.remove('win-mode');
-  });
 }
 
 function calculateWinGrade() {
@@ -1714,6 +1723,7 @@ function frame(now) {
   else if (SHOT_MODE === 'title') {
     if (viewmodel) viewmodel.visible = false;
   } else if (SHOT_MODE === 'end') frameIsland(2.42, 21, 9.5);
+  else if (SHOT_MODE === 'win') frameIsland(2.42, 21, 9.5);
   else if (state === 'playing') tickPlaying(dt);
   else if (state === 'title') tickTitle(dt);
 
@@ -1747,6 +1757,8 @@ if (SHOT_MODE === 'start') {
   beginShotTitle();
 } else if (SHOT_MODE === 'end') {
   beginShotEnd();
+} else if (SHOT_MODE === 'win') {
+  beginShotWin();
 } else {
   state = 'title';
   tickTitle(0);

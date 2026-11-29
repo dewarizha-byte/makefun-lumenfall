@@ -58,14 +58,14 @@
     <div class="wave-chip"><span>WAVE</span><strong id="wave-value">1</strong></div>
   </div>
 
-  <div id="goal-checklist" class="panel goal-checklist" style="top: 104px; left: 20px; width: 240px;">
+  <div id="goal-checklist" class="panel goal-checklist">
     <span class="eyebrow">GOALS</span>
     <div id="goal-item-1" class="goal-item">Plant 5 lumen 3/5</div>
     <div id="goal-item-2" class="goal-item">Grow the bridge 12/20 m</div>
     <div id="goal-item-3" class="goal-item">Reach the far island 0/1</div>
   </div>
 
-  <div id="dark-status" class="panel dark-status" style="top: 104px; right: 20px; width: 180px;">
+  <div id="dark-status" class="panel dark-status">
     <span id="dark-state" class="dark-state">THE DARK · CREEPING</span>
     <div id="dark-countdown" class="dark-countdown">EATS 3 BLOCKS IN 0:04</div>
     <div class="dark-progress"><span>EDGE LOSS</span><strong id="dark-progress-value" class="dark-progress-value">0%</strong></div>
@@ -114,6 +114,35 @@
     <p class="keys">WASD move · SPACE jump · SHIFT sprint · LMB mine · RMB place · 1–5 select · WHEEL cycle · ESC pause</p>
   </footer>
 </main>
+
+<section id="win-screen" class="screen win-screen hidden">
+  <canvas class="fog-canvas" aria-hidden="true"></canvas>
+  <div class="screen-inner">
+    <p class="eyebrow">the island is still here</p>
+    <h2 class="win-title">THE LIGHT<br>HOLDS</h2>
+    <p class="lede tight">
+      You carried the glow to the far island and the dark gave nothing back. Four waves came,
+      and the bridge is still standing.
+    </p>
+    <div class="stats-grid">
+      <div class="stat">
+        <span class="eyebrow">SCORE</span>
+        <strong id="win-score">0</strong>
+      </div>
+      <div class="stat">
+        <span class="eyebrow">TIME IN THE LIGHT</span>
+        <strong id="win-time">0:00</strong>
+      </div>
+      <div class="stat">
+        <span class="eyebrow">BLOCKS SAVED</span>
+        <strong id="win-blocks">0</strong>
+      </div>
+    </div>
+    <div id="win-grade" class="win-grade">GRADE S</div>
+    <button id="win-restart-button" class="cta" type="button">PLAY AGAIN</button>
+    <p class="seedline">the light you planted is still growing</p>
+  </div>
+</section>
 
 <div id="cover-banner" class="cover-banner" aria-hidden="true">
   <p>THE DARK EATS 3 BLOCKS IN 0:04 — plant lumen to grow the bridge</p>
