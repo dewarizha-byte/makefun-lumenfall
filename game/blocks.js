@@ -15,8 +15,14 @@ export const DEEPSTONE = 4;
 export const LUMEN = 5;
 export const BARK = 6;
 
+export const VOID_STONE = 7;
+
+export const ROOT_SOIL = 8;
+
+export const PHOSPHORWOOD = 9;
+
 /**
- * Light is an integer field from 0 (unlit) to MAX_LIGHT. One point is lost per step through air
+     * Light is an integer field from 0 (unlit) to MAX_LIGHT. One point is lost per step through air
  * and three per step through solid rock, so a crystal fills the cave around it and stains the few
  * blocks of wall it can reach, but never the whole island.
  */
