@@ -537,7 +537,7 @@ function startWorld(nextSeed) {
   lastDarkStateChange = 0;
   emberCacheCollected = false;
   eventCalloutQueue = [];
-
+}
 
 // -------------------------------------------------------------- player verbs
 
@@ -1753,4 +1753,3 @@ if (SHOT_MODE === 'start') {
 }
 
 requestAnimationFrame(frame);
-}
