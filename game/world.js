@@ -276,6 +276,12 @@ export function createWorld(seed) {
   };
 
   world.group.add(world.glowGroup);
+  // Island fog-glow group: a soft additive halo around the island perimeter so it separates from the void.
+  const islandGlowGroup = new THREE.Group();
+  islandGlowGroup.renderOrder = 2;
+  world.group.add(islandGlowGroup);
+
+  const islandGlowSprites = [];
 
   const inBounds = (x, y, z) => x >= 0 && x < SX && y >= 0 && y < SY && z >= 0 && z < SZ;
 
@@ -782,8 +788,18 @@ export function createWorld(seed) {
 
       const level = Math.min(MAX_LIGHT, light[index]);
       const lit = 0.12 + 0.88 * Math.pow(level / MAX_LIGHT, 0.72);
+      // Rim light: brighten edges facing outward so block silhouettes read clearly.
+      // Compute a rim factor based on how many faces are exposed to air (edge blocks get more rim).
+      const exposedFaces = (world.get(x + 1, y, z) === AIR ? 1 : 0)
+        + (world.get(x - 1, y, z) === AIR ? 1 : 0)
+        + (world.get(x, y + 1, z) === AIR ? 1 : 0)
+        + (world.get(x, y - 1, z) === AIR ? 1 : 0)
+        + (world.get(x, y, z + 1) === AIR ? 1 : 0)
+        + (world.get(x, y, z - 1) === AIR ? 1 : 0);
+      const rim = 1 - Math.pow((exposedFaces - 1) / 5, 2);
+      const rimFactor = Math.max(0, Math.min(1, rim));
       const variation = 0.88 + hash3(x, y, z) * 0.2;
-      tmpColor.setHex(block.color).multiplyScalar(lit * variation);
+      tmpColor.setHex(block.color).multiplyScalar(lit * (0.7 + 0.3 * rimFactor) * variation);
       if (step > 0) {
         tmpColor.lerp(decayColor, step * 0.55);
         tmpColor.multiplyScalar(1 - step * 0.22);
@@ -848,11 +864,14 @@ export function createWorld(seed) {
       }
     }
     syncGlows();
+    buildIslandGlow();
     if (typeof world.onMeshesReady === 'function') world.onMeshesReady();
   };
 
   // Soft additive halos over the crystals, so light has a visible source in the dark.
   const glowSprites = [];
+  // Island fog-glow sprites: a soft halo around the island perimeter separating it from the void.
+  const islandGlowSprites = [];
 
   function syncGlows() {
     const cells = world.lumenCells;
@@ -876,6 +895,60 @@ export function createWorld(seed) {
       sprite.visible = power > 0;
     }
     for (let i = cells.length; i < glowSprites.length; i += 1) glowSprites[i].visible = false;
+
+    // Add/update island fog-glow sprites around the island perimeter.
+    buildIslandGlow();
+  }
+
+  function buildIslandGlow() {
+    // Remove old sprites beyond current cell count.
+    for (let i = world.lumenCells.length; i < islandGlowSprites.length; i += 1) {
+      const sprite = islandGlowSprites[i];
+      if (sprite) {
+        islandGlowGroup.remove(sprite);
+        sprite.material.dispose();
+      }
+    }
+    islandGlowSprites.length = world.lumenCells.length;
+
+    // Place sprites around the island perimeter (outer rim of the world).
+    const islandRadius = Math.min(SX, SZ) / 2 | 0;
+    const islandCenterX = SX / 2;
+    const islandCenterZ = SZ / 2;
+    const glowCount = Math.max(16, islandRadius * 2);
+    const angleStep = (TAU / glowCount) | 0;
+
+    for (let i = 0; i < glowCount; i += 1) {
+      const angle = (i * angleStep) | 0;
+      const radius = islandRadius * 0.85;
+      const x = islandCenterX + Math.cos(angle) * radius;
+      const z = islandCenterZ + Math.sin(angle) * radius;
+      // Only place if within bounds and at the island edge.
+      if (x >= 0 && x < SX && z >= 0 && z < SZ) {
+        const index = (islandCenterZ * SZ + z) * SX + x;
+        if (world.data[index] === AIR && world.light[index] < 2) {
+          let sprite = islandGlowSprites[i];
+          if (!sprite) {
+            sprite = new THREE.Sprite(glowBaseMaterial.clone());
+            sprite.renderOrder = 2;
+            islandGlowGroup.add(sprite);
+          }
+          islandGlowSprites[i] = sprite;
+          const power = world.light[index] || 0;
+          sprite.position.set(x + 0.5, 1, z + 0.5);
+          const size = 1.2 + (power / MAX_LIGHT) * 0.6;
+          sprite.scale.set(size, size, 1);
+          sprite.material.opacity = 0.02 + (power / MAX_LIGHT) * 0.06;
+          sprite.visible = power < MAX_LIGHT; // Only show in dim areas
+        }
+      }
+    }
+    // Ensure remaining sprites are hidden.
+    for (let i = glowCount; i < islandGlowSprites.length; i += 1) {
+      if (islandGlowSprites[i]) {
+        islandGlowSprites[i].visible = false;
+      }
+    }
   }
 
   for (let cz = 0; cz < CHUNKS_Z; cz += 1) {

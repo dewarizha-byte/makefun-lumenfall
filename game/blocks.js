@@ -55,38 +55,38 @@ export const BLOCKS = [
   },
   {
     // Dark moss stone: the island's crust is cold grey rock furred with teal moss.
-    id: MOSS, name: 'Mossrock', color: 0x5c6a70, solid: true, glow: false,
-    drop: MOSS, light: 0, hardness: 0.22, dust: 0x6d8b82,
+    id: MOSS, name: 'Mossrock', color: 0x6daa76, solid: true, glow: false,
+    drop: MOSS, light: 0, hardness: 0.22, dust: 0x7daa8c,
   },
   {
-    id: LOAM, name: 'Loam', color: 0x54473c, solid: true, glow: false,
-    drop: LOAM, light: 0, hardness: 0.3, dust: 0x6a5b4c,
+    id: LOAM, name: 'Loam', color: 0x5b523a, solid: true, glow: false,
+    drop: LOAM, light: 0, hardness: 0.3, dust: 0x6b5244,
   },
   {
-    id: STONE, name: 'Stone', color: 0x78848f, solid: true, glow: false,
-    drop: STONE, light: 0, hardness: 0.52, dust: 0x8a949f,
+    id: STONE, name: 'Stone', color: 0x8c98a5, solid: true, glow: false,
+    drop: STONE, light: 0, hardness: 0.52, dust: 0x9eaaad,
   },
   {
-    id: DEEPSTONE, name: 'Deepstone', color: 0x303748, solid: true, glow: false,
-    drop: DEEPSTONE, light: 0, hardness: 0.78, dust: 0x414b60,
+    id: DEEPSTONE, name: 'Deepstone', color: 0x424f60, solid: true, glow: false,
+    drop: DEEPSTONE, light: 0, hardness: 0.78, dust: 0x525d70,
   },
   {
-    id: LUMEN, name: 'Lumen', color: 0x5cf5dc, solid: true, glow: true,
-    drop: LUMEN, light: LUMEN_POWER, hardness: 0.55, dust: 0xa8fff0,
+    id: LUMEN, name: 'Lumen', color: 0x80ffff, solid: true, glow: true,
+    drop: LUMEN, light: LUMEN_POWER, hardness: 0.55, dust: 0xc8ffff,
   },
   {
-    id: BARK, name: 'Phosphorwood', color: 0x46382f, solid: true, glow: false,
-    drop: BARK, light: 0, hardness: 0.36, dust: 0x5c4a3b,
+    id: BARK, name: 'Phosphorwood', color: 0x5b4230, solid: true, glow: false,
+    drop: BARK, light: 0, hardness: 0.36, dust: 0x6b5240,
   },
   {
     // Void stone: dark fissure rock that the darkness has claimed.
-    id: VOID_STONE, name: 'Void Stone', color: 0x2a3a4a, solid: true, glow: false,
-    drop: VOID_STONE, light: 0, hardness: 0.28, dust: 0x1a2a3a,
+    id: VOID_STONE, name: 'Void Stone', color: 0x324a5a, solid: true, glow: false,
+    drop: VOID_STONE, light: 0, hardness: 0.28, dust: 0x223a4a,
   },
   {
     // Root soil: rich dark earth infused with lumen root tendrils.
-    id: ROOT_SOIL, name: 'Root Soil', color: 0x4a5a3c, solid: true, glow: false,
-    drop: ROOT_SOIL, light: 0, hardness: 0.18, dust: 0x5a6a4a,
+    id: ROOT_SOIL, name: 'Root Soil', color: 0x526642, solid: true, glow: false,
+    drop: ROOT_SOIL, light: 0, hardness: 0.18, dust: 0x627652,
   },
   {
     // Phosphorwood: glowing burnt wood that holds light longer.

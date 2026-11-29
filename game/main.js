@@ -82,12 +82,13 @@ camera.rotation.order = 'YXZ';
 scene.add(camera);
 
 // The island gets a faint cold sky bounce; every real light must be earned.
-// Ambient fill raised ~40% so lit areas are readable without losing the dark mood.
-const sky = new THREE.HemisphereLight(0x3a5560, 0x070a0c, 1.25);
+// Ambient fill raised +50% so lit areas are readable without losing the dark mood.
+// Sky/void stay dark - only the island surface gets bright bounce.
+const sky = new THREE.HemisphereLight(0x4a667a, 0x101a25, 1.6);
 scene.add(sky);
-// Soft ambient fill so shadows don't swallow the world; +40% for readability,
+// Soft ambient fill so shadows don't swallow the world; +50% for readability,
   // void and sky stay dark; lit areas become clearly readable.
-  const ambientFill = new THREE.AmbientLight(0x1a2228, 0.63);
+  const ambientFill = new THREE.AmbientLight(0x1a2228, 0.95);
   scene.add(ambientFill);
 
 // --------------------------------------------------------------- sky & stars
