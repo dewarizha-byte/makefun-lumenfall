@@ -684,12 +684,18 @@ body.cover-mode .toast {
   display: none !important;
 }
 
-body.cover-mode .hud-top { grid-template-columns: 1fr; }
+body.cover-mode .hud-top {
+  grid-template-columns: auto 1fr;
+  gap: 24px;
+  top: 24px;
+}
 
 body.cover-mode .score-card {
-  justify-self: center;
-  min-width: 238px;
-  padding: 9px 30px 12px;
+  justify-self: start;
+  min-width: 200px;
+  padding: 8px 20px 10px;
+  left: 24px;
+  position: absolute;
 }
 
 body.cover-mode .mission-bar {
@@ -1033,12 +1039,13 @@ body.cover-mode .exploration-chip {
   white-space: nowrap;
 }
 
-/* Cover banner shrunk and pinned to top edge */
+/* Cover banner shrunk and pinned to top-edge, clear of score panel */
 .cover-banner {
   left: 50%;
   transform: translateX(-50%);
   width: min(600px, 92vw);
-  top: 24px;
+  top: 80px;
+  margin-bottom: 40px;
 }
 
 /* Cover banner content adjustments */
@@ -1051,11 +1058,14 @@ body.cover-mode .exploration-chip {
   text-indent: 0;
 }
 
-/* Score card in cover */
+/* Score card in cover - top-left corner, no overlap with banner */
 body.cover-mode .score-card {
-  min-width: 238px;
-  padding: 9px 30px 12px;
-  justify-self: center;
+  justify-self: start;
+  min-width: 200px;
+  padding: 8px 20px 10px;
+  left: 24px;
+  position: absolute;
+  top: 24px;
 }
 
 /* Hide extra HUD elements on cover */
@@ -1072,7 +1082,11 @@ body.cover-mode #warning,
 body.cover-mode .toast {
   display: none !important;
 }
-body.cover-mode .hud-top { grid-template-columns: 1fr; }
+body.cover-mode .hud-top {
+  grid-template-columns: auto 1fr;
+  gap: 24px;
+  top: 24px;
+}
 body.cover-mode .mission-bar { top: auto; bottom: 56px; }
 body.cover-mode .mission-objective { min-width: 0; padding: 7px 20px 8px; text-align: center; }
 body.cover-mode .mission-objective .eyebrow { color: var(--glow); letter-spacing: 0.4em; text-indent: 0.4em; }

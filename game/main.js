@@ -85,9 +85,10 @@ scene.add(camera);
 // Ambient fill raised ~40% so lit areas are readable without losing the dark mood.
 const sky = new THREE.HemisphereLight(0x3a5560, 0x070a0c, 1.25);
 scene.add(sky);
-// Soft ambient fill so shadows don't swallow the world.
-const ambientFill = new THREE.AmbientLight(0x1a2228, 0.45);
-scene.add(ambientFill);
+// Soft ambient fill so shadows don't swallow the world; +40% for readability,
+  // void and sky stay dark; lit areas become clearly readable.
+  const ambientFill = new THREE.AmbientLight(0x1a2228, 0.63);
+  scene.add(ambientFill);
 
 // --------------------------------------------------------------- sky & stars
 
