@@ -10,7 +10,7 @@
 // nothing about the player, the HUD or the score — it is the stage, not the play.
 
 import {
-  AIR, MOSS, LOAM, STONE, DEEPSTONE, LUMEN, BARK, BLOCKS, MAX_LIGHT, isSolid,
+  AIR, MOSS, LOAM, STONE, DEEPSTONE, LUMEN, BARK, BLOCKS, MAX_LIGHT, LIGHT_ALIVE, isSolid,
   makeBlockTexture,
 } from './blocks.js';
 
