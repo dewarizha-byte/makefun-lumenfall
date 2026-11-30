@@ -1,6 +1,7 @@
 /* LUMENFALL — a dark stage drawn entirely in CSS. No fonts, images or network requests. */
 /* LUMENFALL: CSS HUD, UI panels, responsive layout, cover/title/end styling */
 
+/* Core design tokens */
 :root {
   --ink: #d7ece7;
   --dim: #7c9992;
@@ -17,7 +18,7 @@
   --sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
-* { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; }
 
 html, body {
   margin: 0;
@@ -29,6 +30,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Scene canvas */
 #scene {
   position: fixed;
   inset: 0;
@@ -39,7 +41,7 @@ html, body {
   cursor: crosshair;
 }
 
-/* The vignette is always faintly there and closes in when the light leaves you. */
+/* Vignette — darkens when light leaves the player */
 #vignette {
   position: fixed;
   inset: 0;
@@ -61,9 +63,10 @@ html, body {
   50% { filter: brightness(1.32); }
 }
 
+/* Global hide */
 .hidden { display: none !important; }
 
-/* Screenshot scenes are captured the moment the flag flips, so nothing may animate in late. */
+/* Screenshot scenes freeze all animation/transition */
 body.shot-mode *,
 body.shot-mode *::before,
 body.shot-mode *::after {
@@ -71,7 +74,7 @@ body.shot-mode *::after {
   transition: none !important;
 }
 
-/* ------------------------------------------------------------------- HUD */
+/* ============= HUD ============= */
 
 #hud {
   position: fixed;
@@ -81,6 +84,7 @@ body.shot-mode *::after {
   font-family: var(--mono);
 }
 
+/* Top HUD row - score, planted, combo */
 .hud-top {
   position: absolute;
   top: 18px;
@@ -92,6 +96,7 @@ body.shot-mode *::after {
   gap: 16px;
 }
 
+/* Brand / title area */
 .brand {
   justify-self: start;
   align-self: center;
@@ -115,6 +120,7 @@ body.shot-mode *::after {
   color: var(--dim);
 }
 
+/* Score card */
 .score-card {
   position: relative;
   justify-self: center;
@@ -161,6 +167,7 @@ body.shot-mode *::after {
   color: var(--faint);
 }
 
+/* Planted lumen card */
 .planted-card {
   justify-self: end;
   display: flex;
@@ -209,6 +216,7 @@ body.shot-mode *::after {
   color: var(--faint);
 }
 
+/* Eyebrow / label text */
 .eyebrow {
   display: block;
   font-family: var(--mono);
@@ -218,8 +226,7 @@ body.shot-mode *::after {
   color: var(--dim);
 }
 
-/* crosshair */
-
+/* Crosshair */
 #crosshair {
   position: absolute;
   left: 50%;
@@ -254,8 +261,7 @@ body.shot-mode *::after {
   background: linear-gradient(to right, transparent 0 27%, var(--ink) 27% 73%, transparent 73% 100%);
 }
 
-/* side panels */
-
+/* Panel style (used by vitality, dark status, light panel, etc.) */
 .panel {
   position: absolute;
   left: 20px;
@@ -271,8 +277,7 @@ body.shot-mode *::after {
 .vitality-panel { top: 104px; }
 .light-panel { bottom: 86px; }
 
-/* The left column stacks: vitality, then the goals below it. The dark panel is the right column,
-   so it needs left:auto — a plain .panel would otherwise sit on top of the goals. */
+/* Goal checklist panel */
 .goal-checklist { top: 220px; }
 
 .goal-item {
@@ -299,12 +304,12 @@ body.shot-mode *::after {
 }
 
 .goal-item.done { color: var(--ink); }
-
 .goal-item.done .checkmark {
   opacity: 1;
   text-shadow: 0 0 12px var(--glow-soft);
 }
 
+/* Dark status panel (right column) */
 .dark-status {
   top: 104px;
   left: auto;
@@ -322,8 +327,8 @@ body.shot-mode *::after {
   color: var(--glow);
 }
 
-.dark-status.warning .dark-state { color: var(--amber); }
-.dark-status.surging .dark-state { color: var(--danger); }
+.dark-status.warning .dark-state   { color: var(--amber); }
+.dark-status.surging .dark-state  { color: var(--danger); }
 
 .dark-countdown {
   margin-top: 6px;
@@ -350,6 +355,7 @@ body.shot-mode *::after {
   color: var(--ink);
 }
 
+/* Panel rows (vitality + core rows) */
 .panel-row {
   display: flex;
   justify-content: space-between;
@@ -363,15 +369,15 @@ body.shot-mode *::after {
 .panel-row.second { margin-top: 12px; }
 .panel-row .eyebrow { display: inline; }
 
-#vitality-value,
-#core-value,
-#light-value {
+/* Value displays */
+#vitality-value, #core-value, #light-value {
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.06em;
   color: var(--ink);
 }
 
+/* Meter / progress bar base */
 .meter {
   position: relative;
   height: 7px;
@@ -381,12 +387,15 @@ body.shot-mode *::after {
 }
 
 .meter-thin { height: 4px; }
+
+/* Combo meter */
 .combo-meter {
   padding: 2px;
   display: inline-block;
   color: var(--glow);
 }
 
+/* Meter fill with transitions */
 .meter-fill {
   height: 100%;
   width: 0;
@@ -403,7 +412,7 @@ body.shot-mode *::after {
   box-shadow: 0 0 12px rgba(255, 198, 107, 0.35);
 }
 
-.vitality-fill.critical {
+.vitality.fill.critical {
   background: linear-gradient(90deg, #7a2438, var(--danger));
   box-shadow: 0 0 14px rgba(255, 107, 138, 0.45);
 }
@@ -428,6 +437,7 @@ body.shot-mode *::after {
   box-shadow: 0 0 12px rgba(255, 107, 138, 0.35);
 }
 
+/* Panel note text */
 .panel-note {
   margin: 7px 0 0;
   font-size: 8px;
@@ -437,8 +447,7 @@ body.shot-mode *::after {
   color: var(--faint);
 }
 
-/* warning and toast */
-
+/* Warning banner */
 .warning {
   position: absolute;
   left: 50%;
@@ -458,6 +467,7 @@ body.shot-mode *::after {
   50% { opacity: 1; }
 }
 
+/* Toast / temporary message */
 .toast {
   position: absolute;
   left: 50%;
@@ -481,8 +491,7 @@ body.shot-mode *::after {
   transform: translate(-50%, 0);
 }
 
-/* hotbar */
-
+/* Hotbar */
 .hud-bottom {
   position: absolute;
   left: 50%;
@@ -578,7 +587,7 @@ body.shot-mode *::after {
   text-align: center;
 }
 
-/* ---------------------------------------------------------- mission / urgency */
+/* ============= Mission / urgency bar ============= */
 
 .mission-bar {
   position: absolute;
@@ -651,7 +660,7 @@ body.shot-mode *::after {
   text-shadow: 0 0 16px rgba(255, 198, 107, 0.45);
 }
 
-/* floating score popups */
+/* ============= Floating score popups ============= */
 
 .popups {
   position: absolute;
@@ -677,17 +686,19 @@ body.shot-mode *::after {
   animation: popFloat 1.5s ease-out forwards;
 }
 
-.popup.plant { color: #9dffd9; font-size: 19px; }
-.popup.warn { color: var(--danger); font-size: 15px; text-shadow: 0 0 18px rgba(255, 107, 138, 0.8), 0 1px 3px rgba(0, 0, 0, 0.9); }
+.popup.plant   { color: #9dffd9; font-size: 19px; }
+.popup.warn    { color: var(--danger); font-size: 15px; text-shadow: 0 0 18px rgba(255, 107, 138, 0.8), 0 1px 3px rgba(0, 0, 0, 0.9); }
+.popup.lit     { color: #b6ffe9; } /* default lit tone */
 
 @keyframes popFloat {
-  0% { opacity: 0; transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, 0px) - 20%)) scale(0.86); }
-  16% { opacity: 1; transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, 0px) - 60%)) scale(1); }
+  0%   { opacity: 0; transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, 0px) - 20%)) scale(0.86); }
+  16%  { opacity: 1; transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, 0px) - 60%)) scale(1); }
   100% { opacity: 0; transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, 0px) - 230%)) scale(1.04); }
 }
 
-/* --------------------------------------------------------------- cover banner */
+/* ============= Cover / title / end screens ============= */
 
+/* Cover banner */
 .cover-banner {
   position: fixed;
   z-index: 6;
@@ -752,9 +763,7 @@ body.shot-mode *::after {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 
-/* The cover sells one idea, so its HUD keeps three things only: the threat banner,
-   the score, and the objective. Everything else is hidden and lives in the mine shot. */
-
+/* HUD in cover mode - simplified */
 body.cover-mode .brand,
 body.cover-mode .planted-card,
 body.cover-mode #crosshair,
@@ -781,6 +790,7 @@ body.cover-mode .score-card {
   padding: 8px 20px 10px;
   left: 24px;
   position: absolute;
+  top: 24px;
 }
 
 body.cover-mode .mission-bar {
@@ -808,7 +818,109 @@ body.cover-mode .mission-objective strong {
   text-shadow: 0 0 18px rgba(116, 255, 224, 0.35);
 }
 
-/* ------------------------------------------------------------------ screens */
+/* Lantern tier and exploration chip on cover (hidden) */
+body.cover-mode .lantern-tier,
+body.cover-mode .exploration-chip { display: none !important; }
+
+/* Default display when not cover mode */
+.lantern-tier {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--glow);
+  text-shadow: 0 0 18px rgba(116, 255, 224, 0.4);
+  white-space: nowrap;
+}
+
+.exploration-chip {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+/* Cover banner repositioned */
+.cover-banner {
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(600px, 92vw);
+  top: 80px;
+  margin-bottom: 40px;
+}
+
+.cover-banner .cover-headline {
+  font-size: clamp(18px, 2.2vw, 28px);
+}
+
+.cover-banner .cover-command {
+  font-size: clamp(13px, 1.6vw, 20px);
+  text-indent: 0;
+}
+
+/* Score card in cover */
+body.cover-mode .score-card {
+  min-width: 238px;
+  padding: 9px 30px 12px;
+  justify-self: center;
+}
+
+/* Hotbar visible on cover */
+body.cover-mode .hud-bottom {
+  display: flex !important;
+  bottom: 24px !important;
+}
+
+body.cover-mode .slot-name {
+  color: var(--faint) !important;
+  font-size: 6px !important;
+}
+
+/* Cover banner (alternate position) */
+.cover-banner { top: 236px; }
+
+.cover-banner .cover-headline { font-size: clamp(18px, 2.2vw, 28px); }
+.cover-banner .cover-command { font-size: clamp(13px, 1.6vw, 20px); text-indent: 0; }
+
+/* Score card in cover (alt) */
+body.cover-mode .score-card {
+  min-width: 238px;
+  padding: 9px 30px 12px;
+  justify-self: center;
+}
+
+/* Hide extra HUD elements on cover (repeated for specificity) */
+body.cover-mode .brand,
+body.cover-mode .planted-card,
+body.cover-mode #crosshair,
+body.cover-mode .vitality-panel,
+body.cover-mode .light-panel,
+body.cover-mode .mission-clock,
+body.cover-mode .wave-chip,
+
+body.cover-mode .popups,
+body.cover-mode #warning,
+body.cover-mode .toast {
+  display: none !important;
+}
+
+body.cover-mode .hud-top { grid-template-columns: 1fr; }
+body.cover-mode .mission-bar { top: auto; bottom: 56px; }
+body.cover-mode .mission-objective { min-width: 0; padding: 7px 20px 8px; text-align: center; }
+body.cover-mode .mission-objective .eyebrow { color: var(--glow); letter-spacing: 0.4em; text-indent: 0.4em; }
+body.cover-mode .mission-objective strong { font-size: 12px; letter-spacing: 0.2em; color: #eafff8; text-shadow: 0 0 18px rgba(116, 255, 224, 0.35); }
+
+/* ============= Screens ============= */
 
 .screen {
   position: fixed;
@@ -822,7 +934,7 @@ body.cover-mode .mission-objective strong {
     radial-gradient(ellipse at 50% 38%, rgba(4, 14, 15, 0.42) 0%, rgba(2, 6, 8, 0.82) 58%, rgba(1, 3, 5, 0.97) 100%);
 }
 
-.title-screen { background: radial-gradient(ellipse at 50% 42%, rgba(3, 12, 13, 0.32) 0%, rgba(2, 6, 8, 0.78) 52%, rgba(1, 3, 5, 0.97) 100%); }
+.title-screen  { background: radial-gradient(ellipse at 50% 42%, rgba(3, 12, 13, 0.32) 0%, rgba(2, 6, 8, 0.78) 52%, rgba(1, 3, 5, 0.97) 100%); }
 
 .fog-canvas {
   position: absolute;
@@ -842,6 +954,7 @@ body.cover-mode .mission-objective strong {
 
 .screen-inner.compact { width: min(520px, 100%); }
 
+/* Title screen typography */
 .title {
   margin: 14px 0 0;
   font-family: var(--sans);
@@ -867,7 +980,7 @@ body.cover-mode .mission-objective strong {
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(18px) scale(0.98); filter: blur(6px); }
-  to { opacity: 1; transform: none; filter: none; }
+  to   { opacity: 1; transform: none; filter: none; }
 }
 
 .title-rule {
@@ -928,8 +1041,7 @@ body.cover-mode .mission-objective strong {
   transition: transform 140ms ease, box-shadow 200ms ease, filter 160ms ease;
 }
 
-.cta:hover,
-.cta:focus-visible {
+.cta:hover, .cta:focus-visible {
   transform: translateY(-2px);
   filter: brightness(1.08);
   box-shadow: 0 0 48px rgba(116, 255, 224, 0.46), inset 0 -2px 0 rgba(0, 0, 0, 0.18);
@@ -993,6 +1105,7 @@ h2 {
   color: #e6fbf5;
 }
 
+/* Game over screen */
 .gameover-screen {
   background: radial-gradient(ellipse at 50% 40%, rgba(18, 4, 11, 0.56) 0%, rgba(6, 2, 6, 0.9) 58%, rgba(2, 1, 4, 0.98) 100%);
 }
@@ -1008,7 +1121,7 @@ h2 {
   text-shadow: 0 0 44px rgba(255, 74, 116, 0.35);
 }
 
-.gameover-screen .eyebrow { color: #cc7288; }
+.gameover-screen .eyebrow   { color: #cc7288; }
 
 .stats-grid {
   display: grid;
@@ -1045,10 +1158,11 @@ h2 {
   box-shadow: 0 0 34px rgba(255, 107, 138, 0.34), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
 }
 
-.gameover-screen .cta:hover { box-shadow: 0 0 48px rgba(255, 107, 138, 0.48), inset 0 -2px 0 rgba(0, 0, 0, 0.2); }
+.gameover-screen .cta:hover {
+  box-shadow: 0 0 48px rgba(255, 107, 138, 0.48), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+}
 
-/* The win screen mirrors the loss screen's layout in the light palette. */
-
+/* Win screen - light palette mirror of gameover */
 .win-screen {
   background: radial-gradient(ellipse at 50% 40%, rgba(4, 17, 15, 0.52) 0%, rgba(2, 8, 9, 0.9) 58%, rgba(1, 4, 5, 0.98) 100%);
 }
@@ -1064,7 +1178,7 @@ h2 {
   text-shadow: 0 0 44px rgba(116, 255, 224, 0.35);
 }
 
-.win-screen .eyebrow { color: var(--glow); }
+.win-screen .eyebrow   { color: var(--glow); }
 
 .win-screen .stat {
   background: linear-gradient(180deg, rgba(6, 19, 17, 0.84), rgba(3, 9, 9, 0.82));
@@ -1073,7 +1187,7 @@ h2 {
   box-shadow: 0 0 24px rgba(0, 0, 0, 0.4), inset 0 0 22px rgba(116, 255, 224, 0.03);
 }
 
-/* The completed goals, so the win screen agrees with the counters the run was played against. */
+/* Win screen goals */
 .win-goals {
   display: grid;
   gap: 6px;
@@ -1108,6 +1222,7 @@ h2 {
   text-shadow: 0 0 20px rgba(116, 255, 224, 0.28);
 }
 
+/* Win grade */
 .win-grade {
   display: inline-block;
   margin: 0 0 26px;
@@ -1134,52 +1249,55 @@ h2 {
   box-shadow: 0 0 34px rgba(116, 255, 224, 0.34), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
 }
 
-.win-screen .cta:hover { box-shadow: 0 0 48px rgba(116, 255, 224, 0.48), inset 0 -2px 0 rgba(0, 0, 0, 0.2); }
+.win-screen .cta:hover {
+  box-shadow: 0 0 48px rgba(116, 255, 224, 0.48), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+}
 
+/* Pause screen */
 .pause-screen {
   background: radial-gradient(ellipse at 50% 44%, rgba(3, 12, 13, 0.72) 0%, rgba(2, 6, 8, 0.94) 62%, rgba(1, 3, 5, 0.99) 100%);
 }
 
-/* ------------------------------------------------------------------ devices */
+/* ============= Devices / responsiveness ============= */
 
 @media (max-width: 900px) {
-  .mission-bar { top: 84px; }
-  .mission-objective { min-width: 0; }
-  .cover-banner { top: 162px; }
-  .hud-top { grid-template-columns: auto 1fr auto; gap: 10px; }
-  .brand { display: none; }
-  .score-card { min-width: 160px; padding: 7px 18px 10px; }
-  .score-card strong { font-size: clamp(24px, 5vw, 32px); }
-  .planted-card { padding: 7px 10px; gap: 8px; }
-  .crystal-icon { width: 24px; height: 24px; }
+  .mission-bar           { top: 84px; }
+  .mission-objective     { min-width: 0; }
+  .cover-banner        { top: 162px; }
+  .hud-top             { grid-template-columns: auto 1fr auto; gap: 10px; }
+  .brand               { display: none; }
+  .score-card          { min-width: 160px; padding: 7px 18px 10px; }
+  .score-card strong   { font-size: clamp(24px, 5vw, 32px); }
+  .planted-card        { padding: 7px 10px; gap: 8px; }
+  .crystal-icon        { width: 24px; height: 24px; }
   .planted-card strong { font-size: 20px; }
-  .panel { width: 196px; }
-  .vitality-panel { top: 92px; }
-  .goal-checklist { top: 220px; }
-  .light-panel { bottom: 76px; }
+  .panel               { width: 196px; }
+  .vitality-panel      { top: 92px; }
+  .goal-checklist      { top: 220px; }
+  .light-panel         { bottom: 76px; }
 }
 
 @media (max-width: 720px) {
-  .mission-bar { top: auto; bottom: 84px; }
-  .mission-objective { display: none !important; }
-  .cover-banner { top: 128px; }
-  .cover-sub { display: none; }
-  .panel { width: 158px; padding: 8px 9px 9px; }
-  .panel-note { display: none; }
-  .keys { display: none; }
-  .slot { width: 52px; height: 58px; }
-  .slot-name { display: none; }
-  .slot-chip { width: 21px; height: 21px; }
-  .hud-bottom { bottom: 12px; }
-  .toast { bottom: 98px; }
-  .warning { transform: translate(-50%, 76px); font-size: 9px; letter-spacing: 0.24em; }
-  .title { letter-spacing: 0.02em; }
-  .lede { font-size: 13px; }
-  .cta { padding: 14px 34px; font-size: 11px; }
-  .controls { gap: 8px 12px; }
-  .stats-grid { gap: 6px; }
-  .stat { padding: 10px 6px 12px; }
-  .stat .eyebrow { font-size: 7px; letter-spacing: 0.08em; }
+  .mission-bar          { top: auto; bottom: 84px; }
+  .mission-objective    { display: none !important; }
+  .cover-banner       { top: 128px; }
+  .cover-sub          { display: none; }
+  .panel              { width: 158px; padding: 8px 9px 9px; }
+  .panel-note         { display: none; }
+  .keys               { display: none; }
+  .slot               { width: 52px; height: 58px; }
+  .slot-name          { display: none; }
+  .slot-chip          { width: 21px; height: 21px; }
+  .hud-bottom         { bottom: 12px; }
+  .toast              { bottom: 98px; }
+  .warning            { transform: translate(-50%, 76px); font-size: 9px; letter-spacing: 0.24em; }
+  .title              { letter-spacing: 0.02em; }
+  .lede               { font-size: 13px; }
+  .cta                { padding: 14px 34px; font-size: 11px; }
+  .controls           { gap: 8px 12px; }
+  .stats-grid         { gap: 6px; }
+  .stat               { padding: 10px 6px 12px; }
+  .stat .eyebrow      { font-size: 7px; letter-spacing: 0.08em; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1190,13 +1308,11 @@ h2 {
   }
 }
 
-/* Lantern tier and exploration chip on cover */
-body.cover-mode .lantern-tier,
-body.cover-mode .exploration-chip {
-  display: none !important;
-}
+/* ============= Lantern tier & exploration chip (in-game, not cover) ============= */
 
-/* When not on cover mode - show lantern tier */
+body.cover-mode .lantern-tier,
+body.cover-mode .exploration-chip { display: none !important; }
+
 .lantern-tier {
   position: absolute;
   top: 28px;
@@ -1211,7 +1327,6 @@ body.cover-mode .exploration-chip {
   white-space: nowrap;
 }
 
-/* Exploration chip */
 .exploration-chip {
   position: absolute;
   bottom: 28px;
@@ -1225,7 +1340,7 @@ body.cover-mode .exploration-chip {
   white-space: nowrap;
 }
 
-/* Cover banner shrunk and pinned to top-edge, clear of score panel */
+/* Cover banner shrunk and pinned */
 .cover-banner {
   left: 50%;
   transform: translateX(-50%);
@@ -1234,27 +1349,20 @@ body.cover-mode .exploration-chip {
   margin-bottom: 40px;
 }
 
-/* Cover banner content adjustments */
-.cover-banner .cover-headline {
-  font-size: clamp(18px, 2.2vw, 28px);
-}
+.cover-banner .cover-headline { font-size: clamp(18px, 2.2vw, 28px); }
+.cover-banner .cover-command { font-size: clamp(13px, 1.6vw, 20px); text-indent: 0; }
 
-.cover-banner .cover-command {
-  font-size: clamp(13px, 1.6vw, 20px);
-  text-indent: 0;
-}
-
-/* Score card in cover - top-left corner, no overlap with banner */
+/* Score card in cover */
 body.cover-mode .score-card {
-  justify-self: start;
-  min-width: 200px;
-  padding: 8px 20px 10px;
+  min-width: 238px;
+  padding: 9px 30px 12px;
+  justify-self: center;
   left: 24px;
   position: absolute;
   top: 24px;
 }
 
-/* Hide extra HUD elements on cover */
+/* Hide HUD elements on cover (consolidated) */
 body.cover-mode .brand,
 body.cover-mode .planted-card,
 body.cover-mode #crosshair,
@@ -1268,17 +1376,14 @@ body.cover-mode #warning,
 body.cover-mode .toast {
   display: none !important;
 }
-body.cover-mode .hud-top {
-  grid-template-columns: auto 1fr;
-  gap: 24px;
-  top: 24px;
-}
+
+body.cover-mode .hud-top { grid-template-columns: 1fr; }
 body.cover-mode .mission-bar { top: auto; bottom: 56px; }
 body.cover-mode .mission-objective { min-width: 0; padding: 7px 20px 8px; text-align: center; }
 body.cover-mode .mission-objective .eyebrow { color: var(--glow); letter-spacing: 0.4em; text-indent: 0.4em; }
 body.cover-mode .mission-objective strong { font-size: 12px; letter-spacing: 0.2em; color: #eafff8; text-shadow: 0 0 18px rgba(116, 255, 224, 0.35); }
 
-/* Hotbar visible on cover - show the named hotbar with counts (must come AFTER the hide list above) */
+/* Hotbar on cover (must come AFTER the hide rules) */
 body.cover-mode .hud-bottom {
   display: flex !important;
   bottom: 24px !important;
@@ -1289,31 +1394,15 @@ body.cover-mode .slot-name {
   font-size: 6px !important;
 }
 
-.cover-banner {
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(600px, 92vw);
-  top: 236px;
-}
+/* Cover banner alt position */
+.cover-banner { top: 236px; }
+.cover-banner .cover-headline { font-size: clamp(18px, 2.2vw, 28px); }
+.cover-banner .cover-command { font-size: clamp(13px, 1.6vw, 20px); text-indent: 0; }
 
-/* Cover banner content adjustments */
-.cover-banner .cover-headline {
-  font-size: clamp(18px, 2.2vw, 28px);
-}
+/* Score card in cover (alt) */
+body.cover-mode .score-card { min-width: 238px; padding: 9px 30px 12px; justify-self: center; }
 
-.cover-banner .cover-command {
-  font-size: clamp(13px, 1.6vw, 20px);
-  text-indent: 0;
-}
-
-/* Score card in cover */
-body.cover-mode .score-card {
-  min-width: 238px;
-  padding: 9px 30px 12px;
-  justify-self: center;
-}
-
-/* Hide extra HUD elements on cover */
+/* Hide HUD on cover (repeat for cascade) */
 body.cover-mode .brand,
 body.cover-mode .planted-card,
 body.cover-mode #crosshair,
@@ -1327,8 +1416,13 @@ body.cover-mode #warning,
 body.cover-mode .toast {
   display: none !important;
 }
+
 body.cover-mode .hud-top { grid-template-columns: 1fr; }
 body.cover-mode .mission-bar { top: auto; bottom: 56px; }
 body.cover-mode .mission-objective { min-width: 0; padding: 7px 20px 8px; text-align: center; }
 body.cover-mode .mission-objective .eyebrow { color: var(--glow); letter-spacing: 0.4em; text-indent: 0.4em; }
 body.cover-mode .mission-objective strong { font-size: 12px; letter-spacing: 0.2em; color: #eafff8; text-shadow: 0 0 18px rgba(116, 255, 224, 0.35); }
+
+/* Hotbar visible on cover (final reinforcement) */
+body.cover-mode .hud-bottom { display: flex !important; bottom: 24px !important; }
+body.cover-mode .slot-name { color: var(--faint) !important; font-size: 6px !important; }
