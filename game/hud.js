@@ -1,24 +1,27 @@
-// The HUD.
-// LUMENFALL: renders score, HUD panels, hotbar, popups, world vitals
-//
+// LUMENFALL HUD module — renders score, HUD panels, hotbar, popups, world vitals.
 // Score, planted lumen, world vitality, the shrine core's health, the light reaching the player,
 // the hotbar, the objective and dark-wave countdown, the warning line, the toast and the floating
-// score popups. Every element already exists in index.html; this module only writes text and
-// classes.
+// score popups. Every element already exists in index.html; this module only writes text and classes.
 
 import { BLOCKS, HOTBAR, MAX_LIGHT } from './blocks.js';
 
 const $ = (id) => document.getElementById(id);
 
+/* Convert a block's color integer to a #rrgggg hex string. */
 function swatch(block) {
   return '#' + block.color.toString(16).padStart(6, '0');
 }
 
+/* Format seconds as M:SS with zero-padded minutes. */
 function clock(seconds) {
   const total = Math.max(0, Math.ceil(seconds || 0));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/*
+ * Build the entire HUD once — create DOM references, set up initial state.
+ * Called once at game start. Returns an object with update/render methods.
+ */
 export function createHud() {
   const hud = $('hud');
   const vignette = $('vignette');
@@ -57,6 +60,7 @@ export function createHud() {
   const surgeTimerEl = $('surge-timer');
   const surgeValue = $('surge-value');
 
+  /* Local runtime state — last-known values, used to avoid unnecessary DOM writes. */
   let slots = [];
   let lastScore = -1;
   let lastPlanted = -1;
@@ -75,7 +79,8 @@ export function createHud() {
   let toastTimer = 0;
   let lastEdgeLoss = -1;
 
-  // Lantern tier and exploration hook UI elements
+  /* --- Lantern tier and exploration chip (shown on cover, not during play) --- */
+
   function renderLanternTier() {
     if (!lanternTierEl) return;
     lanternTierEl.textContent = 'LANTERN II - +25% LIGHT RADIUS';
@@ -88,14 +93,15 @@ export function createHud() {
     explorationChipEl.classList.add('active');
   }
 
-  // ============= GOAL CHECKLIST =============
+  /* --- Goal checklist — P2 updated format: Plant lumen / Islands linked / Blocks saved --- */
+
   function renderGoalChecklist(plantedLumen, bridgeLength, farIslandReached, blocksSaved) {
-    // Counters are capped at their goals so a long run never shows an impossible 19/5.
+    // Cap counters at goals so a long run never shows an impossible beyond-goal number.
     const plantedShown = Math.min(5, Math.max(0, Math.round(plantedLumen || 0)));
     const bridgeShown = Math.min(20, Math.max(0, Math.round(bridgeLength || 0)));
     const reached = !!farIslandReached;
 
-    // P2: updated checklist - Plant lumen, Islands linked, Blocks saved
+    // Item 1: Plant lumen (goal: 5)
     goalItem1.innerHTML = `
       <span>Plant lumen</span>
       <span class="progress">${plantedShown}/5</span>
@@ -103,6 +109,8 @@ export function createHud() {
     `;
     goalItem1.classList.toggle('done', plantedShown >= 5);
 
+    // Item 2: Islands linked (goal: 3). Shows 3 if far island reached,
+    // otherwise shows bridge progress converted to island index.
     const islandsShown = Math.min(3, Math.max(0, Math.round(farIslandReached ? 3 : bridgeShown / 7)));
     goalItem2.innerHTML = `
       <span>Islands linked</span>
@@ -111,6 +119,7 @@ export function createHud() {
     `;
     goalItem2.classList.toggle('done', islandsShown >= 3);
 
+    // Item 3: Blocks saved (goal: 20)
     const savedShown = Math.max(0, Math.round(blocksSaved || 0));
     goalItem3.innerHTML = `
       <span>Blocks saved</span>
@@ -120,7 +129,8 @@ export function createHud() {
     goalItem3.classList.toggle('done', savedShown >= 20);
   }
 
-  // ============= DARK STATUS PANEL =============
+  /* --- Dark status panel --- */
+
   function renderDarkStatus(state, countdown, edgeLoss) {
     if (!darkState) return;
     darkState.textContent = `THE DARK · ${state}`;
@@ -135,7 +145,8 @@ export function createHud() {
     darkProgressValue.textContent = `${edgeLoss}%`;
   }
 
-  // ============= EVENT CALLOUTS =============
+  /* --- Event callouts (floating popups) --- */
+
   function addEventCallout(message, tone) {
     const el = document.createElement('div');
     el.className = `popup ${tone || 'lit'}`;
@@ -147,12 +158,15 @@ export function createHud() {
     window.setTimeout(() => el.remove(), 2000);
   }
 
-  // ============= SURGE TIMER =============
+  /* --- Surge timer --- */
+
   function updateSurgeTimer(seconds) {
     const label = clock(seconds);
     surgeValue.textContent = label;
     surgeTimerEl.classList.toggle('low', seconds <= 8);
   }
+
+  /* --- Hotbar --- */
 
   function buildHotbar(inventory, selected) {
     hotbarEl.textContent = '';
@@ -191,6 +205,8 @@ export function createHud() {
     updateSelection(selected);
   }
 
+  /* --- Selection highlighting --- */
+
   function updateSelection(selected) {
     if (selected === lastSelected) return;
     slots.forEach((slot, index) => {
@@ -199,12 +215,16 @@ export function createHud() {
     lastSelected = selected;
   }
 
+  /* --- Main HUD update — called each game tick with stats data --- */
+
   function update(data) {
+    /* Score */
     if (data.score !== lastScore) {
       scoreValue.textContent = data.score.toLocaleString('en-US');
       lastScore = data.score;
     }
-    // P5: combo meter - always visible near score
+
+    /* Combo meter (P5 always visible near score) */
     const mult = data.multiplier || 1;
     const streak = data.litStreak || 0;
     const comboDisplay = `${mult}x`;
@@ -222,15 +242,14 @@ export function createHud() {
     } else {
       comboMeter.classList.add('hidden');
     }
+
+    /* Planted lumen */
     if (data.planted !== lastPlanted) {
       plantedValue.textContent = String(data.planted);
       lastPlanted = data.planted;
     }
-    if (data.lumen !== lastLumen) {
-      // The hotbar carries the pouch count; nothing else needs it, but the diff keeps calls cheap.
-      lastLumen = data.lumen;
-    }
 
+    /* Objective text */
     const planted = Math.min(5, data.planted || 0);
     const objective = planted >= 5
       ? `GROW THE ISLAND — 5 LUMEN PLANTED`
@@ -241,6 +260,7 @@ export function createHud() {
       lastObjective = objective;
     }
 
+    /* Wave clock */
     if (data.waveClock !== undefined) {
       const label = clock(data.waveClock);
       if (label !== lastClock) {
@@ -254,6 +274,7 @@ export function createHud() {
       lastWave = data.wave;
     }
 
+    /* grown soil note */
     const grown = data.grown || 0;
     if (grown !== lastGrown) {
       plantedNote.textContent = grown > 0
@@ -262,6 +283,7 @@ export function createHud() {
       lastGrown = grown;
     }
 
+    /* Light at player */
     const light = data.light || 0;
     if (light !== lastLight) {
       lightValue.textContent = `${light}/${MAX_LIGHT}`;
@@ -274,6 +296,7 @@ export function createHud() {
       lastLight = light;
     }
 
+    /* Vitality (world health) */
     const vitality = Math.max(0, Math.min(1, data.vitality || 0));
     if (Math.abs(vitality - lastVitality) > 0.0004) {
       vitalityValue.textContent = `${(vitality * 100).toFixed(1)}%`;
@@ -292,6 +315,7 @@ export function createHud() {
       lastVitality = vitality;
     }
 
+    /* Spawn core health */
     const core = Math.max(0, Math.min(1, data.core === undefined ? 1 : data.core));
     if (Math.abs(core - lastCore) > 0.001) {
       coreValue.textContent = `${Math.round(core * 100)}%`;
@@ -300,6 +324,7 @@ export function createHud() {
       lastCore = core;
     }
 
+    /* Warning message */
     let message = '';
     if (data.far && core < 0.5) message = 'THE SHRINE IS CRUMBLING BEHIND YOU';
     else if (light === 0) message = 'YOU ARE IN THE DARK — PLANT A LUMEN';
@@ -310,6 +335,7 @@ export function createHud() {
       lastWarning = message;
     }
 
+    /* Hotbar inventory updates */
     HOTBAR.forEach((id, index) => {
       const amount = data.inventory[id] || 0;
       if (amount !== lastCounts[index]) {
@@ -320,29 +346,31 @@ export function createHud() {
     });
     updateSelection(data.selected);
 
-    // Render goal checklist
+    /* Render goal checklist */
     const plantedLumen = Math.min(5, data.planted || 0);
     const bridgeLength = data.bridgeLength || 0;
     const farIslandReached = data.farIslandReached || false;
     renderGoalChecklist(plantedLumen, bridgeLength, farIslandReached, data.blocksSaved || 0);
 
-    // Render dark status panel
+    /* Render dark status panel */
     const stateLabel = data.darkState || 'CREEPING';
     const countdown = data.countdown || '0:04';
     const edgeLoss = data.edgeLoss || 0;
     renderDarkStatus(stateLabel, countdown, edgeLoss);
 
-    // Add event callouts if present
+    /* Add event callouts if present */
     if (data.eventCallouts) {
       data.eventCallouts.forEach(callout => {
         addEventCallout(callout.message, callout.tone);
       });
     }
 
-    // Update surge timer
+    /* Update surge timer */
     const surgeSeconds = data.surgeSeconds || 42;
     updateSurgeTimer(surgeSeconds);
   }
+
+  /* --- Toast / temporary message --- */
 
   function toast(message) {
     toastEl.textContent = message;
@@ -351,7 +379,9 @@ export function createHud() {
     toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 2200);
   }
 
-  /** A floating score line. On a staged screenshot the element must stay put, so the timeout is
+  /* --- Floating score popup --- */
+
+  /* A floating score line. On a staged screenshot the element must stay put, so the timeout is
    * skipped while the page is in shot mode.
    */
   function popup(message, tone) {
@@ -365,9 +395,13 @@ export function createHud() {
     window.setTimeout(() => el.remove(), 1600);
   }
 
+  /* --- Seed display --- */
+
   function setSeed(seed) {
     seedValue.textContent = String(seed);
   }
+
+  /* --- Game over stats --- */
 
   function setGameOverStats(data) {
     const seconds = Math.max(0, Math.floor(data.survived || 0));
@@ -379,7 +413,7 @@ export function createHud() {
     $('stat-planted').textContent = planted.toLocaleString('en-US');
     $('stat-time').textContent = `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
     $('gameover-grade').textContent = grade;
-    // P3: update best run
+    // P3: update best run display
     if (planted >= 5) {
       saveBestRun(living * 10 + planted, survived);
       $(`#title-best-score`).textContent = bestScore.toLocaleString('en-US');
@@ -388,6 +422,8 @@ export function createHud() {
       $(`#title-best-time`).textContent = `${bestMin}:${bestSec}`;
     }
   }
+
+  /* --- Exported API --- */
 
   return {
     update,
