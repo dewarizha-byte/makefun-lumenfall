@@ -599,6 +599,20 @@ export function createWorld(seed) {
     }
     world.totalBlocks = solids;
 
+    // Generate 3 small islands around the main island (P4)
+    const islandPositions = [
+      { angle: 0.52, distance: 12, terrain: 'trees' },     // Southeast
+      { angle: 2.62, distance: 12, terrain: 'sand' },     // Southwest
+      { angle: 4.71, distance: 12, terrain: 'rock' },     // Northwest
+    ];
+    world.islands = [];
+    for (const iso of islandPositions) {
+      const ix = Math.round(centreX + Math.cos(iso.angle) * iso.distance);
+      const iz = Math.round(centreZ + Math.sin(iso.angle) * iso.distance);
+      const island = generateSmallIsland(ix, iz, iso.terrain);
+      world.islands.push(island);
+    }
+
     // The spawn core: the shelf, the beacon, and everything holding them up.
     world.core.clear();
     for (let dz = -7; dz <= 7; dz += 1) {
@@ -626,6 +640,150 @@ export function createWorld(seed) {
   }
 
   // --------------------------------------------------------------------- chunks
+
+  function generateSmallIsland(x, z, terrainType) {
+    // Small island generation based on terrain type
+    const islandRadius = 5;
+    const islandHeight = 8;
+    const ground = world.surfaceAt(x, z);
+    if (ground < 1) {
+      // Fall back to generating at a safe location
+      const cx = WORLD_X / 2 + 20 * Math.cos(Math.random() * TAU);
+      const cz = WORLD_Z / 2 + 20 * Math.sin(Math.random() * TAU);
+      return generateSmallIsland(cx, cz, terrainType);
+    }
+
+    const startY = Math.max(1, ground - 2);
+
+    if (terrainType === 'trees') {
+      // Tree island: mossy ground with birch-like trees
+      for (let z = -islandRadius; z <= islandRadius; z += 1) {
+        for (let x = -islandRadius; x <= islandRadius; x += 1) {
+          const dx = x * x + z * z;
+          if (dx > islandRadius * islandRadius) continue;
+          const y = startY + Math.round(Math.sqrt(islandRadius * islandRadius - dx) * (0.5 + Math.random() * 0.5));
+          if (!inBounds(x, y, z)) continue;
+          const index = (y * SZ + z) * SX + x;
+          if (y > startY + 2) {
+            // Tree trunk: bark
+            if (world.get(x, y - 1, z) === AIR && world.get(x, y - 2, z) === AIR) {
+              data[index] = BARK;
+            }
+          } else {
+            // Ground: moss or loam
+            data[index] = y === startY ? MOSS : LOAM;
+          }
+          // Scatter some luminous shards
+          if (Math.random() < 0.3 && y > startY + 1) {
+            data[index] = LUMEN;
+          }
+        }
+      }
+      // Add a central tree
+      const tx = Math.round(Math.random() * (islandRadius - 2)) + 1;
+      const tz = Math.round(Math.random() * (islandRadius - 2)) + 1;
+      for (let dy = 1; dy <= 4; dy += 1) {
+        const ty = startY + dy;
+        if (!inBounds(tx, ty, tz)) continue;
+        const idx = (ty * SZ + tz) * SX + tx;
+        if (world.get(tx, ty - 1, tz) === AIR) {
+          data[idx] = BARK;
+        }
+      }
+      // Crown of luminous shards
+      for (let dy = -2; dy <= 2; dy += 1) {
+        for (let dz = -2; dz <= 2; dz += 1) {
+          for (let dx = -2; dx <= 2; dx += 1) {
+            const cx = tx + dx;
+            const cz = tz + dz;
+            const cy = startY + 4 + dy;
+            if (!inBounds(cx, cy, cz)) continue;
+            const idx = (cy * SZ + cz) * SX + cx;
+            if (world.get(cx, cy - 1, cz) === AIR && Math.random() < 0.6) {
+              data[idx] = LUMEN;
+            }
+          }
+        }
+      }
+    } else if (terrainType === 'sand') {
+      // Sandy beach island: sand with occasional shells and luminous driftwood
+      for (let z = -islandRadius; z <= islandRadius; z += 1) {
+        for (let x = -islandRadius; x <= islandRadius; x += 1) {
+          const dx = x * x + z * z;
+          if (dx > islandRadius * islandRadius) continue;
+          const y = startY + Math.round(Math.sqrt(islandRadius * islandRadius - dx) * (0.7 + Math.random() * 0.3));
+          if (!inBounds(x, y, z)) continue;
+          const index = (y * SZ + z) * SX + x;
+          // Sand
+          data[index] = LOAM;
+          // Occasional shell
+          if (Math.random() < 0.2) {
+            data[index] = STONE;
+          }
+          // Driftwood (bark) and luminous shards
+          if (Math.random() < 0.4 && y > startY + 1) {
+            data[index] = BARK;
+            if (Math.random() < 0.3) data[index] = LUMEN;
+          }
+        }
+      }
+      // Add a central luminous feature
+      const sx = Math.round(Math.random() * (islandRadius - 2)) + 1;
+      const sz = Math.round(Math.random() * (islandRadius - 2)) + 1;
+      for (let dy = 0; dy <= 3; dy += 1) {
+        const ty = startY + dy;
+        if (!inBounds(sx, ty, sz)) continue;
+        const idx = (ty * SZ + sz) * SX + sx;
+        if (Math.random() < 0.7) data[idx] = LUMEN;
+      }
+    } else if (terrainType === 'rock') {
+      // Rocky cliff island: deepstone with exposed crystal veins
+      for (let z = -islandRadius; z <= islandRadius; z += 1) {
+        for (let x = -islandRadius; x <= islandRadius; x += 1) {
+          const dx = x * x + z * z;
+          if (dx > islandRadius * islandRadius) continue;
+          const y = startY + Math.round(Math.sqrt(islandRadius * islandRadius - dx) * (0.8 + Math.random() * 0.2));
+          if (!inBounds(x, y, z)) continue;
+          const index = (y * SZ + z) * SX + x;
+          // Deepstone base
+          if (y < startY + 3) {
+            data[index] = DEEPSTONE;
+          } else {
+            // Crystalline rock with luminous veins
+            if (Math.random() < 0.5) {
+              data[index] = STONE;
+              if (Math.random() < 0.4) data[index] = LUMEN;
+            }
+          }
+        }
+      }
+      // Add a central crystal spire
+      const cx = Math.round(Math.random() * (islandRadius - 2)) + 1;
+      const cz = Math.round(Math.random() * (islandRadius - 2)) + 1;
+      for (let dy = 0; dy <= 6; dy += 1) {
+        const ty = startY + dy;
+        if (!inBounds(cx, ty, cz)) continue;
+        const idx = (ty * SZ + cz) * SX + cx;
+        if (dy >= 4 || Math.random() < 0.6) {
+          data[idx] = LUMEN;
+        }
+      }
+    }
+
+    // Mark island as lit ever for combo tracking
+    for (let z = -islandRadius; z <= islandRadius; z += 1) {
+      for (let x = -islandRadius; x <= islandRadius; x += 1) {
+        const dx = x * x + z * z;
+        if (dx > islandRadius * islandRadius) continue;
+        const y = startY + 1;
+        if (!inBounds(x, y, z)) continue;
+        const index = (y * SZ + z) * SX + x;
+        if (data[index] === LUMEN) world.litEver[index] = 1;
+      }
+    }
+
+    return { x, z, terrain: terrainType, ground, litEverGenerated: true };
+  }
 
   function makeChunk(cx, cz) {
     const chunk = {

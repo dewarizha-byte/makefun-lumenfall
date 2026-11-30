@@ -442,6 +442,10 @@ let lastComboDisplay = ''; // last combo display text
 let bestScore = 0; // best score saved in localStorage
 let bestTime = 0; // best time in seconds saved in localStorage
 
+// P4: island tracking
+let islandsLinked = 0; // how many islands the bridge connects to
+const ISLAND_GOAL = 3; // win when 3 islands linked
+
 const mining = { key: '', progress: 0 };
 const lookDir = new THREE.Vector3();
 const ranked = [];
@@ -498,6 +502,7 @@ function hudPayload(stats) {
     bridgeLength: bridgeLength,
     farIslandReached: farIslandReached,
     lumenPlanted: lumenPlanted,
+    islandsLinked: islandsLinked,
     darkState: darkState,
     darkTimer: darkTimer,
     countdown: darkTimer > 0 ? `0:${String(Math.max(1, Math.ceil(darkTimer))).padStart(2, '0')}` : '0:04',
@@ -616,7 +621,15 @@ function startWorld(nextSeed) {
   lastDarkStateChange = 0;
   emberCacheCollected = false;
   eventCalloutQueue = [];
-}
+
+// P4: initialize islands
+  islandsLinked = 0;
+  for (const island of world.islands) {
+    if (island) {
+      island.lit = false;
+    }
+  }
+
 
 // -------------------------------------------------------------- player verbs
 
@@ -674,6 +687,20 @@ function place(hit) {
     hud.addEventCallout(`+${blocksSaved} blocks saved`, 'lit');
     hud.popup('+50 PLANTED', 'plant');
     hud.toast('LUMEN PLANTED — ITS ROOTS WILL GROW NEW SOIL');
+    // P4: check if this lumen was planted on an island
+    for (const island of world.islands) {
+      if (island && Math.abs(island.x - x) <= 8 && Math.abs(island.z - z) <= 8 && !island.lit) {
+        island.lit = true;
+        islandsLinked += 1;
+        // Apply island reward: +2 lumens, light radius 6, dark surge 10s slower
+        player.add(LUMEN, 2);
+        hud.addEventCallout('+2 LUMEN / LIGHT RADIUS 6 / SURGE +10s', 'lit');
+        hud.popup('ISLAND REWARD', 'plant');
+        break;
+      }
+    }
+    // Update HUD checklist
+    hud.update(hudPayload(lumen.stats));
   }
 }
 
@@ -1722,6 +1749,21 @@ function tickPlaying(dt) {
   const goalsHeld = farIslandReached && lumen.stats.planted >= 5 && bridgeLength >= 20;
   if (goalsHeld && emberCacheCollected) {
     showLightHoldsWinScreen();
+  }
+
+  // P4: check if all 3 islands are linked
+  if (islandsLinked >= ISLAND_GOAL && state === 'playing') {
+    state = 'win';
+    input.clear();
+    highlight.visible = false;
+    viewmodel.visible = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    // Save best run if this is a new best
+    const scoreSurvived = (lumen ? lumen.stats.living : 0) * 10 + plantedTotal;
+    saveBestRun(scoreSurvived, survived);
+    // Show win screen
+    showLightHoldsWinScreen();
+    document.body.classList.add('win-mode');
   }
 
   // Check if Ember Cache (LUMEN on far island) was collected
