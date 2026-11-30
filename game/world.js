@@ -1003,8 +1003,7 @@ export function createWorld(seed) {
       } else if (doomed) {
         // P5: show countdown number (3,2,1) above doomed blocks
         // Use timer 3,2,1 as the displayed message, keep 'DOOMED3s' for removal logic
-        const countdownMsg = Math.max(1, Math.ceil(sprite.userData.timer)); // will be 3,2,1 or 0
-        createFloatingText(index, countdownMsg === 0 ? 'DOOMED3s' : String(countdownMsg), 0xffffff, sprite.userData.timer);
+        createFloatingText(index, 'DOOMED3s', 0xffffff, 3);
         world.blockToFloatingText.set(index, floatingTexts[floatingTexts.length - 1]);
       }
       // --- Floating text management ends here ---
