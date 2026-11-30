@@ -205,17 +205,19 @@ export function createHud() {
       lastScore = data.score;
     }
     // P5: combo meter - always visible near score
-    const comboDisplay = `${comboMultiplier}x${comboMultiplier >= 3 ? '' : comboMultiplier}`;
-    const comboFrac = `${Math.min(litStreak, 3)}/3`;
+    const mult = data.multiplier || 1;
+    const streak = data.litStreak || 0;
+    const comboDisplay = `${mult}x`;
+    const comboFrac = `${Math.min(streak, 3)}/3`;
     comboMeter.textContent = `COMBO ${comboDisplay} ${comboFrac}`;
-    comboMeter.classList.toggle('active', comboMultiplier > 1);
+    comboMeter.classList.toggle('active', mult > 1);
     comboValue.textContent = comboFrac;
-    if (comboMultiplier >= 3) {
+    if (mult >= 3) {
       comboMeter.classList.add('x3-marker');
     } else {
       comboMeter.classList.remove('x3-marker');
     }
-    if (comboMultiplier > 1) {
+    if (mult > 1) {
       comboMeter.classList.remove('hidden');
     } else {
       comboMeter.classList.add('hidden');

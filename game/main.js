@@ -488,6 +488,7 @@ function hudPayload(stats) {
   return {
     score: displayedScore,
     multiplier: comboMultiplier,
+    litStreak,
     lumen: player ? (player.state.inventory[LUMEN] || 0) : 0,
     planted: stats.planted,
     vitality: stats.vitality,
