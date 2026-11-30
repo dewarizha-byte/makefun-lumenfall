@@ -381,6 +381,11 @@ body.shot-mode *::after {
 }
 
 .meter-thin { height: 4px; }
+.combo-meter {
+  padding: 2px;
+  display: inline-block;
+  color: var(--glow);
+}
 
 .meter-fill {
   height: 100%;

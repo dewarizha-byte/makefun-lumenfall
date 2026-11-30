@@ -1904,7 +1904,8 @@ function updateChainLight(dt) {
 
   // Update dark state transitions (CREEPING -> HUNGRY -> SURGING)
   const now = performance.now() / 1000;
-  const darkTransitionInterval = 8; // seconds between state changes
+  // Slightly smoothed surge timer urgency thresholds
+const darkTransitionInterval = 8.5; // seconds between state changes
 
   if (now - lastDarkStateChange > darkTransitionInterval) {
     if (darkState === 'CREEPING') {

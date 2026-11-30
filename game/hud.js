@@ -151,7 +151,7 @@ export function createHud() {
   function updateSurgeTimer(seconds) {
     const label = clock(seconds);
     surgeValue.textContent = label;
-    surgeTimerEl.classList.toggle('low', seconds <= 10);
+    surgeTimerEl.classList.toggle('low', seconds <= 8);
   }
 
   function buildHotbar(inventory, selected) {

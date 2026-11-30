@@ -1377,7 +1377,8 @@ export function createWorld(seed) {
   world.group.add(lightCircleGroup);
   const lightCircles = [];
   /** How far planted light reaches across the ground, in blocks. */
-  const LIGHT_CIRCLE_RADIUS = 4.2;
+  // Glow circle falloff radius (blocks)
+export const LIGHT_CIRCLE_RADIUS = 4.2;
 
   function renderLightRadiusGlow() {
     const cells = world.lumenCells;
