@@ -101,12 +101,13 @@ export function createHud() {
     `;
     goalItem1.classList.toggle('done', plantedShown >= 5);
 
+    const islandsShown = Math.min(3, Math.max(0, Math.round(farIslandReached ? 3 : bridgeShown / 7)));
     goalItem2.innerHTML = `
       <span>Islands linked</span>
-      <span class="progress">${bridgeShown}/3</span>
+      <span class="progress">${islandsShown}/3</span>
       <span class="checkmark">✓</span>
     `;
-    goalItem2.classList.toggle('done', bridgeShown >= 3);
+    goalItem2.classList.toggle('done', islandsShown >= 3);
 
     const savedShown = Math.max(0, Math.round(blocksSaved || 0));
     goalItem3.innerHTML = `
@@ -137,8 +138,8 @@ export function createHud() {
     const el = document.createElement('div');
     el.className = `popup ${tone || 'lit'}`;
     el.textContent = message;
-    el.style.setProperty('--x', `${Math.round((Math.random() - 0.5) * 130)}px`);
-    el.style.setProperty('--y', `${Math.round((Math.random() - 0.5) * 56)}px`);
+    el.style.setProperty('--x', `${Math.round((Math.random() - 0.5) * 90)}px`);
+    el.style.setProperty('--y', `${Math.round((Math.random() - 0.5) * 30)}px`);
     popupsEl.append(el);
     if (document.body.classList.contains('shot-mode')) return;
     window.setTimeout(() => el.remove(), 2000);

@@ -651,7 +651,7 @@ body.shot-mode *::after {
 .popups {
   position: absolute;
   left: 50%;
-  top: 56%;
+  top: 33%;
   width: 0;
   height: 0;
 }
@@ -1288,7 +1288,7 @@ body.cover-mode .slot-name {
   left: 50%;
   transform: translateX(-50%);
   width: min(600px, 92vw);
-  top: 24px;
+  top: 236px;
 }
 
 /* Cover banner content adjustments */
