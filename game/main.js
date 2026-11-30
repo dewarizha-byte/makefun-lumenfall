@@ -32,6 +32,37 @@ const LIGHT_REFRESH_EVERY = 0.28;
 /** Seconds between dark waves. The HUD counts down to the next one. */
 const WAVE_SECONDS = 42;
 const TAU = Math.PI * 2;
+
+// P3: best run from localStorage
+const BEST_SCORE_KEY = 'lumenfall_best_score';
+const BEST_TIME_KEY = 'lumenfall_best_time';
+function loadBestRun() {
+  try {
+    const score = Number(localStorage.getItem(BEST_SCORE_KEY));
+    const time = Number(localStorage.getItem(BEST_TIME_KEY));
+    if (!isNaN(score) && score > 0) bestScore = score;
+    if (!isNaN(time) && time > 0) bestTime = time;
+  } catch (e) {
+    // localStorage not available or corrupted
+  }
+}
+
+function saveBestRun(score, time) {
+  try {
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(BEST_SCORE_KEY, String(score));
+    }
+    if (time > bestTime) {
+      bestTime = time;
+      localStorage.setItem(BEST_TIME_KEY, String(time));
+    }
+  } catch (e) {
+    // localStorage not available or corrupted
+  }
+}
+
+loadBestRun();
 /** Chain-light twist settings */
 const CHAIN_LIGHT_RADIUS = 3; // blocks a lumen chain extends
 const EMERGENT_CACHE_REWARD = 'EMBER CACHE';
@@ -407,6 +438,10 @@ let litBlocksThisTick = 0; // LIT blocks counted this tick
 let comboMultiplier = 1; // x1, x2, or x3
 let lastComboDisplay = ''; // last combo display text
 
+// Best run tracking (P3)
+let bestScore = 0; // best score saved in localStorage
+let bestTime = 0; // best time in seconds saved in localStorage
+
 const mining = { key: '', progress: 0 };
 const lookDir = new THREE.Vector3();
 const ranked = [];
@@ -694,6 +729,11 @@ function gameOver() {
     planted: plantedTotal,
     survived,
   });
+  // P3: save best run if player planted 5 lumens
+  if (plantedTotal >= 5) {
+    const scoreSurvived = (lumen ? lumen.stats.living : 0) * 10 + plantedTotal;
+    saveBestRun(scoreSurvived, survived);
+  }
   audio.lose();
   gameOverScreen.classList.remove('hidden');
   hud.hide();
@@ -1928,19 +1968,37 @@ function showLightHoldsWinScreen() {
   document.getElementById('win-time').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   document.getElementById('win-blocks').textContent = (lumen.stats.living || 0).toLocaleString('en-US');
 
+  // P4: best combo display
+  const comboEl = document.getElementById('win-combo');
+  if (comboMultiplier >= 3) {
+    comboEl.textContent = 'LIT x3';
+  } else if (comboMultiplier >= 2) {
+    comboEl.textContent = 'LIT x2';
+  } else {
+    comboEl.textContent = 'LIT x1';
+  }
+
   // The three goals the run was played against, shown with the same capped counters as the HUD.
   const goalsPlanted = Math.min(5, Math.max(0, Math.round(lumen.stats.planted || 0)));
   const goalsBridge = Math.min(20, Math.max(0, Math.round(bridgeLength || 0)));
   const goalsIsland = farIslandReached ? 1 : 0;
   document.getElementById('win-goal-lumen').textContent = `${goalsPlanted}/5`;
   document.getElementById('win-goal-bridge').textContent = `${goalsBridge}/20 m`;
-  document.getElementById('win-goal-island').textContent = `${goalsIsland}/1`;
+  document.getElementById('win-goal-island').textContent = `${goalsIsland}/3`;
 
   // Calculate grade based on performance
   const grade = calculateWinGrade();
   const gradeEl = document.getElementById('win-grade');
   gradeEl.textContent = `GRADE ${grade}`;
   gradeEl.className = `win-grade grade-${grade}`;
+
+  // P3: best run display
+  const bestScoreEl = document.getElementById('win-best-score');
+  bestScoreEl.textContent = bestScore.toLocaleString('en-US');
+  const bestTimeMin = Math.floor(bestTime / 60);
+  const bestTimeSec = String(bestTime % 60).padStart(2, '0');
+  const bestTimeEl = document.getElementById('win-best-time');
+  bestTimeEl.textContent = `${bestTimeMin}:${bestTimeSec}`;
 
   hud.hide();
   winScreen.classList.remove('hidden');

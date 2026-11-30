@@ -137,14 +137,17 @@
         <span class="eyebrow">BLOCKS SAVED</span>
         <strong id="win-blocks">0</strong>
       </div>
+      <div class="stat">
+        <span class="eyebrow">BEST COMBO</span>
+        <strong id="win-combo">x1</strong>
+      </div>
     </div>
     <div class="win-goals" aria-label="goals completed">
-      <div class="win-goal"><span>Plant 5 lumen</span><strong id="win-goal-lumen">5/5</strong></div>
-      <div class="win-goal"><span>Grow the bridge</span><strong id="win-goal-bridge">20/20 m</strong></div>
-      <div class="win-goal"><span>Reach the far island</span><strong id="win-goal-island">1/1</strong></div>
+      <div class="win-goal"><span>Islands linked</span><strong id="win-goal-island">0/3</strong></div>
+      <div class="win-goal"><span>Best run</span><strong id="win-goal-best">Best: <em id="win-best-score">0</em> pts</strong></div>
     </div>
     <div id="win-grade" class="win-grade">GRADE S</div>
-    <button id="win-restart-button" class="cta" type="button">PLAY AGAIN</button>
+    <button id="win-restart-button" class="cta" type="button">RUN AGAIN</button>
     <p class="seedline">the light you planted is still growing</p>
   </div>
 </section>
@@ -161,7 +164,8 @@
       <span class="letter" style="--i:0">L</span><span class="letter" style="--i:1">U</span><span class="letter" style="--i:2">M</span><span class="letter" style="--i:3">E</span><span class="letter" style="--i:4">N</span><span class="letter glow-letter" style="--i:5">F</span><span class="letter glow-letter" style="--i:6">A</span><span class="letter glow-letter" style="--i:7">L</span><span class="letter glow-letter" style="--i:8">L</span>
     </h1>
     <div class="title-rule" aria-hidden="true"></div>
-    <p class="title-rule-line">Only what your light touches survives.</p>
+    <p class="title-rule-line">Only what your light touches survives. Mining feeds the dark.</p>
+    <p class="title-bestrun" style="display:none;">Best run: <strong id="title-best-score">0</strong> points, <strong id="title-best-time">0:00</strong></p>
     <p class="tagline">keep the light alive</p>
     <p class="lede">
       The sun is gone and it is not coming back. The island survives on <b>lumen</b> —

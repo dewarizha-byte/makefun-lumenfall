@@ -350,9 +350,21 @@ export function createHud() {
   function setGameOverStats(data) {
     const seconds = Math.max(0, Math.floor(data.survived || 0));
     const minutes = Math.floor(seconds / 60);
-    $('stat-living').textContent = (data.living || 0).toLocaleString('en-US');
-    $('stat-planted').textContent = (data.planted || 0).toLocaleString('en-US');
+    const living = data.living || 0;
+    const planted = data.planted || 0;
+    const grade = living >= 40 && planted >= 5 ? 'A' : living >= 20 && planted >= 3 ? 'B' : 'C';
+    $('stat-living').textContent = living.toLocaleString('en-US');
+    $('stat-planted').textContent = planted.toLocaleString('en-US');
     $('stat-time').textContent = `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
+    $('gameover-grade').textContent = grade;
+    // P3: update best run
+    if (planted >= 5) {
+      saveBestRun(living * 10 + planted, survived);
+      $(`#title-best-score`).textContent = bestScore.toLocaleString('en-US');
+      const bestMin = Math.floor(bestTime / 60);
+      const bestSec = String(bestTime % 60).padStart(2, '0');
+      $(`#title-best-time`).textContent = `${bestMin}:${bestSec}`;
+    }
   }
 
   return {
