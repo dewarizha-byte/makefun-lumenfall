@@ -990,7 +990,6 @@ export function createWorld(seed) {
       mesh.setColorAt(slot, tmpColor);
 
       // --- Floating text management starts here ---
-      const index = (y * SZ + z) * SX + x;
       // Remove any existing floating text for this block if the state changed
       if (world.blockToFloatingText && world.blockToFloatingText.has(index)) {
         const oldSprite = world.blockToFloatingText.get(index);

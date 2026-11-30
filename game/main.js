@@ -465,7 +465,7 @@ function hudPayload(stats) {
   // Calculate LIT streak from world light data
   let litThisTick = 0;
   if (world && world.litEver) {
-    for (let i = 0; i < VOLUME; i += 1) {
+    for (let i = 0; i < world.litEver.length; i += 1) {
       if (world.litEver[i] && world.light[i] >= LIGHT_ALIVE) {
         litThisTick += 1;
       }
@@ -503,6 +503,7 @@ function hudPayload(stats) {
     farIslandReached: farIslandReached,
     lumenPlanted: lumenPlanted,
     islandsLinked: islandsLinked,
+    blocksSaved: Math.max(0, Math.round(stats.score * 0.4)),
     darkState: darkState,
     darkTimer: darkTimer,
     countdown: darkTimer > 0 ? `0:${String(Math.max(1, Math.ceil(darkTimer))).padStart(2, '0')}` : '0:04',
@@ -629,7 +630,7 @@ function startWorld(nextSeed) {
       island.lit = false;
     }
   }
-
+}
 
 // -------------------------------------------------------------- player verbs
 
@@ -2024,9 +2025,12 @@ function showLightHoldsWinScreen() {
   const goalsPlanted = Math.min(5, Math.max(0, Math.round(lumen.stats.planted || 0)));
   const goalsBridge = Math.min(20, Math.max(0, Math.round(bridgeLength || 0)));
   const goalsIsland = farIslandReached ? 1 : 0;
-  document.getElementById('win-goal-lumen').textContent = `${goalsPlanted}/5`;
-  document.getElementById('win-goal-bridge').textContent = `${goalsBridge}/20 m`;
-  document.getElementById('win-goal-island').textContent = `${goalsIsland}/3`;
+  const elLumen = document.getElementById('win-goal-lumen');
+  const elBridge = document.getElementById('win-goal-bridge');
+  const elIsland = document.getElementById('win-goal-island');
+  if (elLumen) elLumen.textContent = `${goalsPlanted}/5`;
+  if (elBridge) elBridge.textContent = `${goalsBridge}/20 m`;
+  if (elIsland) elIsland.textContent = `${goalsIsland}/3`;
 
   // Calculate grade based on performance
   const grade = calculateWinGrade();
@@ -2036,11 +2040,11 @@ function showLightHoldsWinScreen() {
 
   // P3: best run display
   const bestScoreEl = document.getElementById('win-best-score');
-  bestScoreEl.textContent = bestScore.toLocaleString('en-US');
+  if (bestScoreEl) bestScoreEl.textContent = bestScore.toLocaleString('en-US');
   const bestTimeMin = Math.floor(bestTime / 60);
   const bestTimeSec = String(bestTime % 60).padStart(2, '0');
   const bestTimeEl = document.getElementById('win-best-time');
-  bestTimeEl.textContent = `${bestTimeMin}:${bestTimeSec}`;
+  if (bestTimeEl) bestTimeEl.textContent = `${bestTimeMin}:${bestTimeSec}`;
 
   hud.hide();
   winScreen.classList.remove('hidden');

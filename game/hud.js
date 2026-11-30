@@ -87,7 +87,7 @@ export function createHud() {
   }
 
   // ============= GOAL CHECKLIST =============
-  function renderGoalChecklist(plantedLumen, bridgeLength, farIslandReached) {
+  function renderGoalChecklist(plantedLumen, bridgeLength, farIslandReached, blocksSaved) {
     // Counters are capped at their goals so a long run never shows an impossible 19/5.
     const plantedShown = Math.min(5, Math.max(0, Math.round(plantedLumen || 0)));
     const bridgeShown = Math.min(20, Math.max(0, Math.round(bridgeLength || 0)));
@@ -108,12 +108,13 @@ export function createHud() {
     `;
     goalItem2.classList.toggle('done', bridgeShown >= 3);
 
+    const savedShown = Math.max(0, Math.round(blocksSaved || 0));
     goalItem3.innerHTML = `
       <span>Blocks saved</span>
-      <span class="progress">${plantedTotal}</span>
+      <span class="progress">${savedShown}</span>
       <span class="checkmark">✓</span>
     `;
-    goalItem3.classList.toggle('done', plantedTotal >= 5);
+    goalItem3.classList.toggle('done', savedShown >= 20);
   }
 
   // ============= DARK STATUS PANEL =============
@@ -302,7 +303,7 @@ export function createHud() {
     const plantedLumen = Math.min(5, data.planted || 0);
     const bridgeLength = data.bridgeLength || 0;
     const farIslandReached = data.farIslandReached || false;
-    renderGoalChecklist(plantedLumen, bridgeLength, farIslandReached);
+    renderGoalChecklist(plantedLumen, bridgeLength, farIslandReached, data.blocksSaved || 0);
 
     // Render dark status panel
     const stateLabel = data.darkState || 'CREEPING';
