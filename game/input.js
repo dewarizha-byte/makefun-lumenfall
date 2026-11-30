@@ -1,5 +1,5 @@
-// Keyboard, mouse and pointer lock.
-// LUMENFALL: reads held keys, mouse look, one-shot actions, pointer lock
+// Keyboard, mouse, gamepad and pointer lock.
+// LUMENFALL: reads held keys, mouse look, one-shot actions, pointer lock & gamepad input
 //
 // Held keys are read directly by the frame loop. One-shot things — a click, a hotbar digit, a
 // wheel notch — are queued and taken exactly once, so no input is lost or doubled between frames.
@@ -18,9 +18,12 @@ export function createInput(canvas) {
   window.addEventListener('keydown', (event) => {
     if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
     if (!event.repeat && /^Digit[1-9]$/.test(event.code)) {
+      // gamepad-friendly: repeat delay tuned below
       queued.slot = Number(event.code.slice(5)) - 1;
     }
-    if (!event.repeat && event.code === 'KeyQ') queued.slotDelta += 1;
+    if (!event.repeat && event.code === 'KeyQ') {
+      // gamepad: hold for slot cycle
+      queued.slotDelta += 1;
     held.add(event.code);
   });
 

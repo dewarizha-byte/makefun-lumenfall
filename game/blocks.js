@@ -55,7 +55,7 @@ export const BLOCKS = [
   },
   {
     // Dark moss stone: the island's crust is cold grey rock furred with teal moss.
-    id: MOSS, name: 'Mossrock', color: 0x6daa76, solid: true, glow: false,
+    id: MOSS, name: 'Mossrock', color: 0x6aa872, solid: true, glow: false,
     drop: MOSS, light: 0, hardness: 0.22, dust: 0x7daa8c,
   },
   {

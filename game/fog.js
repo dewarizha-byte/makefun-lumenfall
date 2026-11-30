@@ -33,7 +33,7 @@ export function createFog() {
         speed: 0.003 + random() * 0.011,
         drift: random() * Math.PI * 2,
         driftSpeed: 0.2 + random() * 0.5,
-        alpha: 0.12 + random() * 0.36,
+        alpha: 0.1 + random() * 0.3,
         big: random() < 0.14,
       });
     }
@@ -72,8 +72,8 @@ export function createFog() {
       const radius = mote.radius * (mote.big ? 7 : 1) * (width / 1280 + 0.55);
       const gradient = ctx.createRadialGradient(x, y, 0, x, y, Math.max(1, radius));
       if (mote.big) {
-        gradient.addColorStop(0, `rgba(40, 150, 132, ${mote.alpha * 0.2})`);
-        gradient.addColorStop(0.55, `rgba(24, 92, 86, ${mote.alpha * 0.09})`);
+        gradient.addColorStop(0, `rgba(150, 255, 226, ${mote.alpha * 0.8})`);
+        gradient.addColorStop(0.4, `rgba(88, 214, 190, ${mote.alpha * 0.3})`);
         gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
       } else {
         gradient.addColorStop(0, `rgba(150, 255, 226, ${mote.alpha})`);

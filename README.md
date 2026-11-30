@@ -15,6 +15,14 @@ Open `game/index.html` in a desktop Chrome browser (pointer-lock FPS: WASD + mou
 - **Plant** lumen — it lights the area and grows fresh root soil into the void
 - **Lose:** when the dark reaches your spawn core, *THE DARK TOOK IT* — restart on a fresh island seed
 
+## Controls
+WASD - Move
+Mouse - Look
+Space - Jump
+Left Click - Mine
+Right Click - Place
+1-5 - Select hotbar slot
+
 ## HUD
 Score panel (top-left), next-dark-wave banner (its own line), World Vitality, and a material hotbar with named stacks and counts (Loam, Stone, Phosphorwood, Hardrock, Lumen...). Lantern tiers brighten your reach.
 

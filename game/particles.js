@@ -7,7 +7,7 @@
 
 const THREE = window.THREE;
 
-const MAX_PARTICLES = 1100;
+const MAX_PARTICLES = 900;
 
 function makeSparkTexture() {
   const canvas = document.createElement('canvas');
@@ -36,6 +36,7 @@ export function createParticles(scene) {
   let cursor = 0;
 
   for (let i = 0; i < MAX_PARTICLES; i += 1) positions[i * 3 + 1] = -999;
+    // capped at 900 to keep GPU load light
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -107,8 +108,10 @@ export function createParticles(scene) {
   function update(dt) {
     const positionAttr = geometry.attributes.position;
     const colorAttr = geometry.attributes.color;
+    const activeLimit = Math.min(MAX_PARTICLES, 800);
     for (let i = 0; i < MAX_PARTICLES; i += 1) {
       if (lives[i] <= 0) continue;
+      if (i >= activeLimit) { positions[i * 3 + 1] = -999; lives[i] = 0; continue; }
       lives[i] -= dt;
       const p = i * 3;
       if (lives[i] <= 0) {

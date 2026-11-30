@@ -23,9 +23,9 @@ const PLANE = SX * SZ;
 const VOLUME = PLANE * SY;
 
 /** How often the light field and decay timers refresh, in seconds. */
-const TICK = 0.32;
+const TICK = 0.28;
 /** A natural crystal loses one light level this often. */
-const BURN_DOWN_EVERY = 30;
+const BURN_DOWN_EVERY = 28;
 /** The spawn core may lose this share of its blocks before the run is lost. */
 const CORE_LOST_TO_LOSE = 0.72;
 /** The player must be this far from the shrine for the core's collapse to go unseen. */
@@ -39,11 +39,11 @@ const MAX_CRACKS_PER_TICK = 14;
 /** Extra, hashed seconds on an unlit block's first grace. */
 const GRACE_STAGGER = 46;
 /** A planted lumen (or a soil block it grew) pushes out one new block this often. */
-const GROWTH_EVERY = 11;
+const GROWTH_EVERY = 9;
 /** How far a planted crystal's soil can spread in total, so growth stays a slow argument. */
 const MAX_GROWN = 120;
 /** At most this many growths are committed per light tick. */
-const MAX_GROWTH_PER_TICK = 2;
+const MAX_GROWTH_PER_TICK = 3;
 
 export function createLumen(world) {
   const natural = new Set(world.naturalLumen);
