@@ -25,6 +25,8 @@ export function createHud() {
   const scoreValue = $('score-value');
   const plantedValue = $('planted-value');
   const plantedNote = $('planted-note');
+  const comboMeter = $('combo-meter');
+  const comboValue = $('combo-value');
   const vitalityValue = $('vitality-value');
   const vitalityFill = $('vitality-fill');
   const vitalityNote = $('vitality-note');
@@ -201,6 +203,22 @@ export function createHud() {
     if (data.score !== lastScore) {
       scoreValue.textContent = data.score.toLocaleString('en-US');
       lastScore = data.score;
+    }
+    // P5: combo meter - always visible near score
+    const comboDisplay = `${comboMultiplier}x${comboMultiplier >= 3 ? '' : comboMultiplier}`;
+    const comboFrac = `${Math.min(litStreak, 3)}/3`;
+    comboMeter.textContent = `COMBO ${comboDisplay} ${comboFrac}`;
+    comboMeter.classList.toggle('active', comboMultiplier > 1);
+    comboValue.textContent = comboFrac;
+    if (comboMultiplier >= 3) {
+      comboMeter.classList.add('x3-marker');
+    } else {
+      comboMeter.classList.remove('x3-marker');
+    }
+    if (comboMultiplier > 1) {
+      comboMeter.classList.remove('hidden');
+    } else {
+      comboMeter.classList.add('hidden');
     }
     if (data.planted !== lastPlanted) {
       plantedValue.textContent = String(data.planted);

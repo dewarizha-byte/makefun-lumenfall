@@ -1001,7 +1001,10 @@ export function createWorld(seed) {
         createFloatingText(index, 'LIT', 0x30a0a0, Infinity);
         world.blockToFloatingText.set(index, floatingTexts[floatingTexts.length - 1]);
       } else if (doomed) {
-        createFloatingText(index, 'DOOMED3s', 0xe02436, 3);
+        // P5: show countdown number (3,2,1) above doomed blocks
+        // Use timer 3,2,1 as the displayed message, keep 'DOOMED3s' for removal logic
+        const countdownMsg = Math.max(1, Math.ceil(sprite.userData.timer)); // will be 3,2,1 or 0
+        createFloatingText(index, countdownMsg === 0 ? 'DOOMED3s' : String(countdownMsg), 0xffffff, sprite.userData.timer);
         world.blockToFloatingText.set(index, floatingTexts[floatingTexts.length - 1]);
       }
       // --- Floating text management ends here ---
@@ -1246,8 +1249,10 @@ export function createWorld(seed) {
         continue;
       }
 
-      // For DOOMED3s texts, decrement timer and remove block when done
-      if (sprite.userData.message === 'DOOMED3s') {
+      // For DOOMED3s and countdown texts, decrement timer and remove block when done
+      const isDoomedOrCountdown = sprite.userData.message === 'DOOMED3s'
+        || (sprite.userData.message !== 'LIT' && !isNaN(Number(sprite.userData.message)));
+      if (isDoomedOrCountdown) {
         sprite.userData.timer -= dt;
         if (sprite.userData.timer <= 0) {
           // Get block position and set to AIR
@@ -1261,6 +1266,10 @@ export function createWorld(seed) {
           // Mark sprite as removed
           sprite.userData.removed = true;
           continue;
+        }
+        // Update the displayed countdown number
+        if (Number.isInteger(Number(sprite.userData.message))) {
+          sprite.userData.message = Math.max(1, Math.ceil(sprite.userData.timer));
         }
       }
 

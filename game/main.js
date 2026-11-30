@@ -697,6 +697,10 @@ function place(hit) {
         player.add(LUMEN, 2);
         hud.addEventCallout('+2 LUMEN / LIGHT RADIUS 6 / SURGE +10s', 'lit');
         hud.popup('ISLAND REWARD', 'plant');
+        // P5: link feedback - callout
+        hud.addEventCallout('ISLAND LINKED', 'lit');
+        // Update HUD checklist
+        hud.update(hudPayload(lumen.stats));
         break;
       }
     }
@@ -1649,12 +1653,23 @@ function tickPlaying(dt) {
     mining.key = targetKey;
     mining.progress = 0;
     world.clearMining();
+    // P5: show surge warning when targeting a glow crystal
+    if (hit && hit.id && blocks[hit.id] && blocks[hit.id].glow) {
+      world.createFloatingText(
+        world.blockIndex(hit.x, hit.y, hit.z),
+        '+1 LUMEN / SURGE -3s',
+        '9dffe9',
+        1
+      );
+    }
   }
   const digging = !!hit && (input.isMouseDown(0) || actions.breakClicks > 0);
   if (digging) {
     if (actions.breakClicks > 0) mining.progress += 0.5;
     if (input.isMouseDown(0)) mining.progress += dt / Math.max(0.08, blockOf(hit.id).hardness);
     if (mining.progress >= 1) {
+      // P5: show surge callout when crystal is mined
+      hud.addEventCallout('+1 LUMEN / DARK -3s', 'lit');
       mine(hit);
     } else {
       world.setMining(hit.x, hit.y, hit.z, mining.progress);
