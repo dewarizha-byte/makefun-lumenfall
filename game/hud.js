@@ -93,26 +93,27 @@ export function createHud() {
     const bridgeShown = Math.min(20, Math.max(0, Math.round(bridgeLength || 0)));
     const reached = !!farIslandReached;
 
+    // P2: updated checklist - Plant lumen, Islands linked, Blocks saved
     goalItem1.innerHTML = `
-      <span>Plant 5 lumen</span>
+      <span>Plant lumen</span>
       <span class="progress">${plantedShown}/5</span>
       <span class="checkmark">✓</span>
     `;
     goalItem1.classList.toggle('done', plantedShown >= 5);
 
     goalItem2.innerHTML = `
-      <span>Grow the bridge</span>
-      <span class="progress">${bridgeShown}/20 m</span>
+      <span>Islands linked</span>
+      <span class="progress">${bridgeShown}/3</span>
       <span class="checkmark">✓</span>
     `;
-    goalItem2.classList.toggle('done', bridgeShown >= 20);
+    goalItem2.classList.toggle('done', bridgeShown >= 3);
 
     goalItem3.innerHTML = `
-      <span>Reach the far island</span>
-      <span class="progress">${reached ? '1/1' : '0/1'}</span>
+      <span>Blocks saved</span>
+      <span class="progress">${plantedTotal}</span>
       <span class="checkmark">✓</span>
     `;
-    goalItem3.classList.toggle('done', reached);
+    goalItem3.classList.toggle('done', plantedTotal >= 5);
   }
 
   // ============= DARK STATUS PANEL =============

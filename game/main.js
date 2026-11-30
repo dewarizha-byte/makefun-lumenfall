@@ -9,7 +9,7 @@
 // ?shot=end are kept for older links. Without the parameter the title screen is the way in.
 
 import {
-  AIR, LUMEN, STONE, DEEPSTONE, LOAM, MOSS, BARK, MAX_LIGHT, HOTBAR, blockOf,
+  AIR, LUMEN, STONE, DEEPSTONE, LOAM, MOSS, BARK, MAX_LIGHT, LIGHT_ALIVE, HOTBAR, blockOf,
 } from './blocks.js';
 import {
   createWorld, WORLD_X, WORLD_Y, WORLD_Z, blockIndex,
@@ -401,6 +401,12 @@ let lastDarkStateChange = 0; // for timer tracking
 let emberCacheCollected = false;
 let eventCalloutQueue = []; // queue of event callout messages
 
+// Combo system
+let litStreak = 0; // consecutive LIT blocks
+let litBlocksThisTick = 0; // LIT blocks counted this tick
+let comboMultiplier = 1; // x1, x2, or x3
+let lastComboDisplay = ''; // last combo display text
+
 const mining = { key: '', progress: 0 };
 const lookDir = new THREE.Vector3();
 const ranked = [];
@@ -417,8 +423,32 @@ function waveInfo() {
 
 function hudPayload(stats) {
   const info = waveInfo();
+  // Calculate LIT streak from world light data
+  let litThisTick = 0;
+  if (world && world.litEver) {
+    for (let i = 0; i < VOLUME; i += 1) {
+      if (world.litEver[i] && world.light[i] >= LIGHT_ALIVE) {
+        litThisTick += 1;
+      }
+    }
+  }
+  // Update combo streak
+  if (litThisTick >= 6) {
+    comboMultiplier = 3;
+    litStreak = Math.max(litStreak, 6);
+  } else if (litThisTick >= 3) {
+    comboMultiplier = 2;
+    litStreak = Math.max(litStreak, 3);
+  } else {
+    litStreak = 0;
+    comboMultiplier = 1;
+  }
+  // Apply multiplier to score for display
+  const displayedScore = Math.round(stats.score * comboMultiplier);
+  // Build payload
   return {
-    score: stats.score,
+    score: displayedScore,
+    multiplier: comboMultiplier,
     lumen: player ? (player.state.inventory[LUMEN] || 0) : 0,
     planted: stats.planted,
     vitality: stats.vitality,
@@ -569,6 +599,10 @@ function mine(hit) {
   if (block.glow) {
     audio.harvest();
     particles.glow(hit.x + 0.5, hit.y + 0.6, hit.z + 0.5, 0x9dffe9);
+    // P2: mining a lumen crystal gives +1 energy but accelerates the dark surge
+    player.add(LUMEN, 1);
+    darkTimer = Math.max(0, darkTimer - 3);
+    hud.addEventCallout('+1 LUMEN / DARK -3s', 'lit');
   } else {
     audio.blockBreak();
   }
@@ -600,6 +634,9 @@ function place(hit) {
     plantedTotal += 1;
     audio.plant();
     particles.glow(x + 0.5, y + 0.7, z + 0.5, 0x74ffe0);
+    // Count doomed blocks this lumen saved
+    const blocksSaved = Math.max(0, plantedTotal - 1); // blocks that would have been doomed
+    hud.addEventCallout(`+${blocksSaved} blocks saved`, 'lit');
     hud.popup('+50 PLANTED', 'plant');
     hud.toast('LUMEN PLANTED — ITS ROOTS WILL GROW NEW SOIL');
   }
