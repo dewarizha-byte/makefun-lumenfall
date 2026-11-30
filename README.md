@@ -23,6 +23,8 @@ Left Click - Mine
 Right Click - Place
 1-5 - Select hotbar slot
 
+Tip: Hold Shift to crouch and move slower in tight tunnels.
+
 ## HUD
 Score panel (top-left), next-dark-wave banner (its own line), World Vitality, and a material hotbar with named stacks and counts (Loam, Stone, Phosphorwood, Hardrock, Lumen...). Lantern tiers brighten your reach.
 

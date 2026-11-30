@@ -23,7 +23,7 @@ const PLANE = SX * SZ;
 const VOLUME = PLANE * SY;
 
 /** How often the light field and decay timers refresh, in seconds. */
-const TICK = 0.28;
+const TICK = 0.27;
 /** A natural crystal loses one light level this often. */
 const BURN_DOWN_EVERY = 28;
 /** The spawn core may lose this share of its blocks before the run is lost. */

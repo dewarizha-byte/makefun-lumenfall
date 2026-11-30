@@ -71,7 +71,7 @@ export const BLOCKS = [
     drop: DEEPSTONE, light: 0, hardness: 0.78, dust: 0x525d70,
   },
   {
-    id: LUMEN, name: 'Lumen', color: 0x80ffff, solid: true, glow: true,
+    id: LUMEN, name: 'Lumen', color: 0x78fcff, solid: true, glow: true,
     drop: LUMEN, light: LUMEN_POWER, hardness: 0.55, dust: 0xc8ffff,
   },
   {

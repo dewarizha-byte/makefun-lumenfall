@@ -7,7 +7,7 @@
 
 const THREE = window.THREE;
 
-const MAX_PARTICLES = 900;
+const MAX_PARTICLES = 910;
 
 function makeSparkTexture() {
   const canvas = document.createElement('canvas');

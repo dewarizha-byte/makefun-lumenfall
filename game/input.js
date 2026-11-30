@@ -27,6 +27,29 @@ export function createInput(canvas) {
     held.add(event.code);
   });
 
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
+    if (!event.repeat && /^Digit[1-9]$/.test(event.code)) {
+      // gamepad-friendly: repeat delay tuned below
+      queued.slot = Number(event.code.slice(5)) - 1;
+    }
+    if (!event.repeat && event.code === 'KeyQ') {
+      // gamepad: hold for slot cycle
+      queued.slotDelta += 1;
+    }
+    held.add(event.code);
+
+    // Key repeat delay tweak: debounce rapid repeat events by 20ms
+    if (event.repeat) {
+      if (performance.now() - lastKeyRepeat > 20) {
+        lastKeyRepeat = performance.now();
+      } else {
+        event.preventDefault();
+        return;
+      }
+    }
+  });
+
   window.addEventListener('keyup', (event) => {
     held.delete(event.code);
   });

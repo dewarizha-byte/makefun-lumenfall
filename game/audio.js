@@ -16,7 +16,7 @@ export function createAudio() {
     if (!context) {
       context = new AudioClass();
       master = context.createGain();
-      master.gain.value = 0.5;
+      master.gain.value = 0.45;
       master.connect(context.destination);
     }
     if (context.state === 'suspended') context.resume();

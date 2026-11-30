@@ -33,7 +33,7 @@ export function createFog() {
         speed: 0.003 + random() * 0.011,
         drift: random() * Math.PI * 2,
         driftSpeed: 0.2 + random() * 0.5,
-        alpha: 0.1 + random() * 0.3,
+        alpha: 0.05 + random() * 0.2,
         big: random() < 0.14,
       });
     }

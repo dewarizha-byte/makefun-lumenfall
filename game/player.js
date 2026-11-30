@@ -131,7 +131,7 @@ export function createPlayer(world, spawn) {
     }
 
     // Ground movement is snappy; air control is deliberately weak.
-    const control = state.onGround ? 12 : 3.5;
+    const control = state.onGround ? 12 : 3.52;
     const blend = Math.min(1, control * dt);
     vel.x += (wishX - vel.x) * blend;
     vel.z += (wishZ - vel.z) * blend;
