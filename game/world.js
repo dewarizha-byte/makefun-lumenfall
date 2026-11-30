@@ -279,6 +279,8 @@ export function createWorld(seed) {
     onCrack: null,
     onCrumble: null,
     onGrow: null,
+    // Map block index -> floating text sprite for P1 light/tint/remove
+    blockToFloatingText: new Map(),
   };
 
   world.group.add(world.glowGroup);
@@ -794,7 +796,8 @@ export function createWorld(seed) {
 
       const level = Math.min(MAX_LIGHT, light[index]);
       const doomed = level < LIGHT_ALIVE;
-      const lit = 0.12 + 0.88 * Math.pow(level / MAX_LIGHT, 0.72);
+      const lit = level >= LIGHT_ALIVE;
+      // Teal tint for lit blocks: the build rule — only what your light touches survives.
       // Rim light: brighten edges facing outward so block silhouettes read clearly.
       // Compute a rim factor based on how many faces are exposed to air (edge blocks get more rim).
       const exposedFaces = (world.get(x + 1, y, z) === AIR ? 1 : 0)
@@ -808,18 +811,43 @@ export function createWorld(seed) {
       // Boost rim so edges pop even more strongly against the dark.
       const rimFactorStrong = Math.max(0, Math.min(1, rim * 1.5));
       const variation = 0.88 + hash3(x, y, z) * 0.2;
-      let shade = lit * (0.7 + 0.5 * rimFactorStrong) * variation;
-      // A doomed block keeps its base colour vivid even with no light left in it: the red mark
-      // has to read from across the void, not fade into the same black as the dark.
-      if (doomed && step > 0) shade = Math.max(shade, 0.6);
-      tmpColor.setHex(block.color).multiplyScalar(shade);
+      let shade = 1.0;
+      if (lit) {
+        // Lit blocks get a clear teal tint
+        shade = 0.12 + 0.88 * Math.pow(level / MAX_LIGHT, 0.72);
+        tmpColor.setHex(0x30a0a0).multiplyScalar(shade);
+      } else {
+        // Doomed block: red tint with countdown
+        shade = Math.max(0.12 + 0.88 * Math.pow(level / MAX_LIGHT, 0.72), 0.6);
+        tmpColor.setHex(block.color).multiplyScalar(shade);
+        tmpColor.lerp(new THREE.Color(0xe02436), 0.6 + step * 0.3);
+      }
       if (step > 0) {
-        // Outside every light circle a block goes red before it falls; blocks still in the light
-        // only lose a little shine. This is the whole build rule, visible at a glance.
-        tmpColor.lerp(decayColor, doomed ? 0.6 + step * 0.3 : step * 0.3);
-        tmpColor.multiplyScalar(1 - step * (doomed ? 0.02 : 0.16));
+        if (!lit && doomed) {
+          // Outside every light circle a block goes red before it falls
+          tmpColor.lerp(new THREE.Color(0xe02436), step * 0.3);
+        }
+        tmpColor.multiplyScalar(1 - step * 0.16);
       }
       mesh.setColorAt(slot, tmpColor);
+
+      // --- Floating text management starts here ---
+      const index = (y * SZ + z) * SX + x;
+      // Remove any existing floating text for this block if the state changed
+      if (world.blockToFloatingText && world.blockToFloatingText.has(index)) {
+        const oldSprite = world.blockToFloatingText.get(index);
+        oldSprite.userData.removed = true;
+        world.blockToFloatingText.delete(index);
+      }
+      // Create the appropriate floating text for the current light state
+      if (lit) {
+        createFloatingText(index, 'LIT', 0x30a0a0, Infinity);
+        world.blockToFloatingText.set(index, floatingTexts[floatingTexts.length - 1]);
+      } else if (doomed) {
+        createFloatingText(index, 'DOOMED3s', 0xe02436, 3);
+        world.blockToFloatingText.set(index, floatingTexts[floatingTexts.length - 1]);
+      }
+      // --- Floating text management ends here ---
 
       if (stage > 0.04 && crackMesh && crackSlot < crackMesh.instanceMatrix.count) {
         dummy.position.set(x + 0.5, y + 0.5 - sink, z + 0.5);
@@ -1018,6 +1046,75 @@ export function createWorld(seed) {
 
   // Soft additive halos over the crystals, so light has a visible source in the dark.
   const glowSprites = [];
+
+  // Floating text above blocks: LIT for lit, DOOMED3s for doomed that auto-removes
+  const floatingTexts = [];
+  const textGroup = new THREE.Group();
+  textGroup.renderOrder = 5;
+  world.group.add(textGroup);
+
+  function createFloatingText(index, message, color, timer) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 32;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+    ctx.fillRect(0, 0, 96, 32);
+    ctx.fillStyle = '#' + color.toString(16).padStart(6, '0');
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(message, 48, 16);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.needsUpdate = true;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    sprite.userData = { index, timer, message, removed: false };
+    textGroup.add(sprite);
+    floatingTexts.push(sprite);
+    return sprite;
+  }
+
+  function updateFloatingTexts(dt) {
+    for (let i = floatingTexts.length - 1; i >= 0; i -= 1) {
+      const sprite = floatingTexts[i];
+      if (sprite.userData.removed) {
+        textGroup.remove(sprite);
+        floatingTexts.splice(i, 1);
+        continue;
+      }
+
+      // For DOOMED3s texts, decrement timer and remove block when done
+      if (sprite.userData.message === 'DOOMED3s') {
+        sprite.userData.timer -= dt;
+        if (sprite.userData.timer <= 0) {
+          // Get block position and set to AIR
+          const index = sprite.userData.index;
+          const x = index % SX;
+          const z = Math.floor(index / SX) % SZ;
+          const y = Math.floor(index / (SX * SZ));
+          world.setBlock(x, y, z, AIR);
+          // Play particle burst for fall animation
+          particles.burst(x + 0.5, y + 0.5, z + 0.5, 0xe02436, 12, 1.5);
+          // Mark sprite as removed
+          sprite.userData.removed = true;
+          continue;
+        }
+      }
+
+      // Update position to be above the block
+      const index = sprite.userData.index;
+      const x = index % SX + 0.5;
+      const z = Math.floor(index / SX) % SZ + 0.5;
+      const y = Math.floor(index / (SX * SZ)) + 1.8;
+      sprite.position.set(x, y, z);
+    }
+  }
 
   function syncGlows() {
     const cells = world.lumenCells;

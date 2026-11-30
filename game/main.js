@@ -1937,7 +1937,10 @@ function frame(now) {
   else if (state === 'playing') tickPlaying(dt);
   else if (state === 'title') tickTitle(dt);
 
-  if (world && state === 'playing' && !SHOT_MODE) world.update(dt, 2);
+  if (world && state === 'playing' && !SHOT_MODE) {
+    world.update(dt, 2);
+    updateFloatingTexts(dt);
+  }
 
   renderer.render(scene, camera);
 
